@@ -1,0 +1,2581 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="emerald">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#071a14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hafızlık Dönüş & İnteraktif Mushaf Takip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root {
+  --bg: #071914;
+  --bg-2: #0b241d;
+  --surface: #0f2e25;
+  --surface-2: #143a2f;
+  --surface-glass: rgba(11, 36, 29, 0.92);
+  --border: rgba(212, 175, 55, 0.28);
+  --border-strong: rgba(212, 175, 55, 0.62);
+  --gold: #d9b45a;
+  --gold-bright: #f2d483;
+  --gold-dim: rgba(217, 180, 90, 0.16);
+  --text: #f6f1e4;
+  --text-muted: #b3c4bc;
+  --text-dim: #7f9a90;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  /* 6 Jewelled Strength Levels */
+  --lv0-bg: #182722; --lv0-bd: #2e473f; --lv0-tx: #9eb3ab; /* Yapılmadı / Yeni Ezber */
+  --lv1-bg: #6b1d28; --lv1-bd: #d95367; --lv1-tx: #ffe8ec; /* Çok Zayıf */
+  --lv2-bg: #7a4214; --lv2-bd: #e89443; --lv2-tx: #fff1e0; /* Zayıf / Ham */
+  --lv3-bg: #6e5c13; --lv3-bd: #e5c646; --lv3-tx: #fffbe3; /* Orta */
+  --lv4-bg: #165947; --lv4-bd: #3ec49d; --lv4-tx: #e3fff6; /* İyi */
+  --lv5-bg: #0d4a6b; --lv5-bd: #56b9f0; --lv5-tx: #e6f7ff; /* Sağlam / Has */
+
+  --danger: #e05263;
+  --ok: #38c18c;
+  --radius: 14px;
+}
+
+[data-theme="parchment"] {
+  --bg: #f6efe2;
+  --bg-2: #efe5d1;
+  --surface: #fcf8f0;
+  --surface-2: #f2e8d5;
+  --surface-glass: rgba(252, 248, 240, 0.95);
+  --border: rgba(154, 114, 34, 0.28);
+  --border-strong: rgba(154, 114, 34, 0.65);
+  --gold: #9a701e;
+  --gold-bright: #75510c;
+  --gold-dim: rgba(154, 112, 30, 0.12);
+  --text: #1c2823;
+  --text-muted: #4b5d56;
+  --text-dim: #6e7f78;
+  --shadow: 0 10px 28px rgba(45, 34, 15, 0.12);
+
+  --lv0-bg: #e8e0cf; --lv0-bd: #bfb39a; --lv0-tx: #474137;
+  --lv1-bg: #f7c5cc; --lv1-bd: #c2364a; --lv1-tx: #5c0c18;
+  --lv2-bg: #f9dbbc; --lv2-bd: #c96c1d; --lv2-tx: #592a04;
+  --lv3-bg: #f6eab4; --lv3-bd: #ad8d11; --lv3-tx: #473900;
+  --lv4-bg: #bfead9; --lv4-bd: #1d8a64; --lv4-tx: #083d2a;
+  --lv5-bg: #bfe2f7; --lv5-bd: #1b78ad; --lv5-tx: #06314a;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Subtle Islamic Geometric Pattern Background */
+body::before {
+  content: "";
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  opacity: 0.045;
+  background-image: radial-gradient(var(--gold) 1px, transparent 1px),
+                    radial-gradient(var(--gold) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.app-wrap { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding-bottom: 42px; }
+
+/* Header */
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 14px;
+}
+.topbar-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-emblem {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, rgba(217,180,90,0.28), rgba(217,180,90,0.06));
+  border: 1.5px solid var(--border-strong);
+  display: grid; place-items: center;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px; font-weight: 700; color: var(--gold-bright);
+  flex-shrink: 0;
+}
+.brand h1 {
+  margin: 0; font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 21px; line-height: 1.1; letter-spacing: 0.3px; color: var(--gold-bright);
+}
+.brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+.save-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--gold-dim); color: var(--gold-bright);
+  border: 1px solid var(--border);
+}
+.save-pill.ok { color: var(--ok); border-color: rgba(56,193,140,0.45); background: rgba(56,193,140,0.12); }
+.save-pill.warn { color: #f5b951; border-color: rgba(245,185,81,0.45); background: rgba(245,185,81,0.12); }
+
+.top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.btn {
+  appearance: none; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 7px 11px; border-radius: 10px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.btn:active { transform: scale(0.97); }
+.btn-gold {
+  background: linear-gradient(135deg, #c99e3f, #9e7521);
+  color: #fffdf7; border-color: #f0cf7b;
+  box-shadow: 0 4px 14px rgba(201, 158, 63, 0.28);
+}
+.btn-gold:hover { background: linear-gradient(135deg, #d9ae4d, #ad8228); color: #fff; }
+.btn-ok { background: rgba(56,193,140,0.18); border-color: rgba(56,193,140,0.5); color: var(--ok); }
+.btn-danger { background: rgba(224,82,99,0.16); border-color: rgba(224,82,99,0.5); color: #ff8e9c; }
+[data-theme="parchment"] .btn-danger { color: #b52436; }
+.btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 8px; }
+.btn-icon { padding: 7px 9px; }
+
+/* PDF Status Banner */
+.pdf-banner {
+  margin: 10px 14px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+}
+.pdf-banner.ready { border-color: rgba(56,193,140,0.45); }
+.pdf-banner.warn { border-color: rgba(245,185,81,0.55); background: rgba(245,185,81,0.08); }
+.pdf-progress-wrap {
+  width: 100%; height: 6px; border-radius: 99px;
+  background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 6px; display: none;
+}
+.pdf-progress-bar {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--gold), var(--ok));
+  transition: width 0.15s ease;
+}
+
+/* KPI Strip */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px; padding: 12px 14px 4px;
+}
+.kpi-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px;
+  position: relative; overflow: hidden;
+}
+.kpi-card::after {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0.55;
+}
+.kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+.kpi-val { font-size: 20px; font-weight: 800; margin-top: 3px; color: var(--text); }
+.kpi-sub { font-size: 10.5px; color: var(--text-dim); margin-top: 2px; }
+
+/* Tabs */
+.tabs-bar {
+  display: flex; gap: 6px; padding: 10px 14px;
+  overflow-x: auto; scrollbar-width: none;
+}
+.tabs-bar::-webkit-scrollbar { display: none; }
+.tab-btn {
+  appearance: none; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-muted);
+  font-family: inherit; font-size: 13px; font-weight: 700;
+  padding: 9px 14px; border-radius: 11px; cursor: pointer;
+  white-space: nowrap; transition: all 0.15s ease;
+}
+.tab-btn.active {
+  background: linear-gradient(135deg, rgba(217,180,90,0.24), rgba(217,180,90,0.08));
+  color: var(--gold-bright); border-color: var(--border-strong);
+  box-shadow: inset 0 0 0 1px rgba(217,180,90,0.2);
+}
+
+.tab-panel { display: none; padding: 4px 14px 20px; }
+.tab-panel.active { display: block; }
+
+/* Card */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  box-shadow: var(--shadow); margin-bottom: 12px;
+}
+.card-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 20px; font-weight: 700; color: var(--gold-bright);
+  margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+
+/* Controls bar above Matrix */
+.matrix-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.seg-group {
+  display: inline-flex; background: var(--bg-2);
+  border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px;
+}
+.seg-btn {
+  border: none; background: transparent; color: var(--text-muted);
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  padding: 6px 10px; border-radius: 7px; cursor: pointer;
+}
+.seg-btn.active { background: var(--gold); color: #161105; }
+[data-theme="parchment"] .seg-btn.active { color: #fff; }
+
+.input-sm, select.input-sm {
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 9px;
+  padding: 6px 10px; font-family: inherit; font-size: 12.5px;
+}
+.input-sm:focus { outline: none; border-color: var(--gold); }
+
+/* Legend & Brush Bar */
+.legend-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center;
+}
+.lv-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 9px; border-radius: 8px;
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+  border: 1.5px solid transparent; transition: transform 0.12s, box-shadow 0.12s;
+}
+.lv-chip.selected { box-shadow: 0 0 0 2px var(--gold-bright); transform: translateY(-1px); }
+.lv-0 { background: var(--lv0-bg); border-color: var(--lv0-bd); color: var(--lv0-tx); }
+.lv-1 { background: var(--lv1-bg); border-color: var(--lv1-bd); color: var(--lv1-tx); }
+.lv-2 { background: var(--lv2-bg); border-color: var(--lv2-bd); color: var(--lv2-tx); }
+.lv-3 { background: var(--lv3-bg); border-color: var(--lv3-bd); color: var(--lv3-tx); }
+.lv-4 { background: var(--lv4-bg); border-color: var(--lv4-bd); color: var(--lv4-tx); }
+.lv-5 { background: var(--lv5-bg); border-color: var(--lv5-bd); color: var(--lv5-tx); }
+
+/* Matrix Table */
+.matrix-scroll {
+  overflow: auto;
+  max-height: 70vh;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-2);
+  -webkit-overflow-scrolling: touch;
+}
+table.matrix {
+  border-collapse: separate; border-spacing: 3px;
+  width: max-content; margin: 4px;
+}
+table.matrix th {
+  background: var(--surface); color: var(--gold-bright);
+  font-size: 11px; font-weight: 800; padding: 6px 4px;
+  border-radius: 6px; border: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 5; text-align: center;
+}
+table.matrix th.corner {
+  left: 0; z-index: 8; min-width: 58px;
+  background: var(--surface-2);
+}
+table.matrix td.row-hdr {
+  position: sticky; left: 0; z-index: 4;
+  background: var(--surface); color: var(--gold-bright);
+  font-size: 11px; font-weight: 800; text-align: center;
+  padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border);
+  white-space: nowrap;
+}
+table.matrix td.cell {
+  width: 40px; height: 36px; min-width: 40px;
+  border-radius: 7px; border: 1.5px solid transparent;
+  text-align: center; vertical-align: middle;
+  font-size: 12px; font-weight: 800;
+  cursor: pointer; user-select: none; position: relative;
+  transition: transform 0.1s ease, filter 0.12s ease;
+  padding: 0;
+}
+table.matrix td.cell:hover { transform: scale(1.08); z-index: 3; filter: brightness(1.12); }
+table.matrix td.cell.dimmed { opacity: 0.18; }
+table.matrix td.cell.boundary-right {
+  border-right: 3.5px solid var(--gold-bright) !important;
+  box-shadow: 3px 0 10px rgba(242, 212, 131, 0.55);
+}
+.cell-num { display: block; line-height: 1; letter-spacing: -0.3px; }
+.cell-dots {
+  position: absolute; bottom: 2px; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 2px; pointer-events: none;
+}
+.cdot { width: 4px; height: 4px; border-radius: 50%; }
+.cdot-draw { background: #ffe066; }
+.cdot-pin { background: #ff70a6; }
+.cdot-rep { position: absolute; top: 1px; right: 2px; font-size: 8px; opacity: 0.85; font-weight: 700; }
+
+/* List cards (Repair / Daily / Rounds) */
+.list-item {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; border-radius: 11px;
+  background: var(--bg-2); border: 1px solid var(--border);
+  margin-bottom: 7px;
+}
+.list-item-left { display: flex; align-items: center; gap: 10px; min-width: 190px; flex: 1; }
+.pg-badge {
+  min-width: 52px; height: 40px; border-radius: 9px; border: 1.5px solid transparent;
+  display: grid; place-items: center; font-weight: 800; font-size: 14px; flex-shrink: 0;
+}
+.list-meta { font-size: 12px; color: var(--text-muted); }
+.list-title { font-weight: 700; font-size: 13.5px; color: var(--text); }
+.list-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+/* Stats bars */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
+.bar-lbl { width: 72px; font-weight: 700; color: var(--text-muted); flex-shrink: 0; }
+.bar-track { flex: 1; height: 10px; background: var(--bg-2); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
+.bar-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+.bar-val { width: 52px; text-align: right; font-weight: 700; font-size: 11.5px; }
+
+/* Modal (Detail & Calibration) */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 14px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  background: var(--surface); border: 1.5px solid var(--border-strong);
+  border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh;
+  overflow-y: auto; padding: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+}
+.modal-hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+}
+.modal-hdr h3 { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 22px; color: var(--gold-bright); }
+.lv-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin: 10px 0; }
+.lv-pick-btn {
+  padding: 9px 10px; border-radius: 10px; font-weight: 700; font-size: 12.5px;
+  cursor: pointer; border: 2px solid transparent; text-align: left;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.lv-pick-btn.active { box-shadow: 0 0 0 2px var(--gold-bright); }
+
+textarea.note-area {
+  width: 100%; min-height: 82px; resize: vertical;
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px; font-family: inherit; font-size: 13px;
+}
+textarea.note-area:focus { outline: none; border-color: var(--gold); }
+
+/* ================= FULLSCREEN MUSHAF READER ================= */
+#readerOverlay {
+  position: fixed; inset: 0; z-index: 120;
+  background: #06130f;
+  display: none; flex-direction: column;
+  width: 100vw; height: 100vh; height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+}
+#readerOverlay.open { display: flex; }
+
+.reader-top {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px; padding: 8px 10px;
+  background: rgba(7, 25, 20, 0.94);
+  border-bottom: 1px solid var(--border);
+  z-index: 20; flex-wrap: nowrap; overflow-x: auto;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+.reader-top::-webkit-scrollbar { display: none; }
+#readerOverlay.clean-mode .reader-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  transform: translateY(-110%); opacity: 0; pointer-events: none;
+}
+
+/* Always-visible floating pill in Clean/Fullscreen Mode */
+.clean-floating-bar {
+  position: absolute; top: 8px; left: 8px; right: 8px; z-index: 25;
+  display: none; align-items: center; justify-content: space-between; gap: 6px;
+  pointer-events: none;
+}
+#readerOverlay.clean-mode .clean-floating-bar { display: flex; }
+.clean-pill {
+  pointer-events: auto;
+  background: rgba(7, 25, 20, 0.84); backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong); color: var(--gold-bright);
+  border-radius: 999px; padding: 5px 11px;
+  font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+}
+.clean-btn {
+  pointer-events: auto; cursor: pointer;
+  background: rgba(7, 25, 20, 0.86); backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong); color: #f6f1e4;
+  border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 700;
+}
+
+/* Stage */
+.reader-stage {
+  position: relative; flex: 1;
+  display: flex; align-items: center; justify-content: center;
+  overflow: auto; padding: 6px;
+  background: radial-gradient(circle at center, #0e2820 0%, #05110d 100%);
+}
+.reader-stage.drawing-active { overflow: hidden; touch-action: none; }
+
+.page-frame {
+  position: relative;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.7), 0 0 0 2px rgba(217,180,90,0.45);
+  border-radius: 4px;
+  background: #fdf9ef;
+  line-height: 0;
+  transform-origin: center center;
+}
+#pdfCanvas { display: block; border-radius: 3px; }
+#pdfCanvas.filter-warm { filter: sepia(0.24) contrast(1.03) brightness(0.97); }
+#pdfCanvas.filter-night { filter: invert(0.91) hue-rotate(180deg) contrast(1.06) brightness(0.95); }
+
+#drawCanvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 6; pointer-events: none;
+}
+#drawCanvas.interactive { pointer-events: auto; touch-action: none; cursor: crosshair; }
+
+#pinsLayer {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 8; pointer-events: none;
+}
+.mushaf-pin {
+  position: absolute; transform: translate(-50%, -100%);
+  width: 28px; height: 28px; border-radius: 50% 50% 50% 0;
+  transform-origin: bottom center;
+  background: linear-gradient(135deg, #f5d379, #b8841c);
+  border: 2px solid #fffdf5;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.55);
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; color: #1b1200;
+  cursor: pointer; pointer-events: auto;
+  transition: transform 0.14s ease;
+}
+.mushaf-pin:hover { transform: translate(-50%, -105%) scale(1.14); z-index: 12; }
+
+/* Memorization Test Curtain */
+#curtainLayer {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 55%;
+  z-index: 10; display: none;
+  background: rgba(8, 28, 22, 0.96);
+  border-top: 3px solid var(--gold-bright);
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.55);
+  touch-action: none;
+}
+#curtainLayer.active { display: block; }
+#curtainLayer.semi { background: rgba(8, 28, 22, 0.72); backdrop-filter: blur(4px); }
+.curtain-handle {
+  position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+  background: var(--gold); color: #1a1203;
+  font-size: 11px; font-weight: 800;
+  padding: 4px 14px; border-radius: 999px;
+  cursor: ns-resize; box-shadow: 0 3px 12px rgba(0,0,0,0.5);
+  display: flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+
+/* Reader Empty State (if no PDF yet) */
+.reader-no-pdf {
+  text-align: center; padding: 28px 20px; max-width: 420px;
+  background: var(--surface); border: 1.5px solid var(--border-strong);
+  border-radius: 16px; color: var(--text);
+}
+
+/* Bottom Navigation & Collapsible Drawing Dock (works in Fullscreen & Clean mode!) */
+.reader-bottom {
+  background: rgba(7, 25, 20, 0.95);
+  border-top: 1px solid var(--border);
+  padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+  z-index: 24;
+  display: flex; flex-direction: column; gap: 7px;
+}
+#readerOverlay.clean-mode .reader-bottom {
+  position: absolute; bottom: 8px; left: 8px; right: 8px;
+  border: 1px solid var(--border-strong); border-radius: 16px;
+  background: rgba(7, 25, 20, 0.88); backdrop-filter: blur(10px);
+  padding: 6px 8px;
+}
+
+.nav-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: nowrap;
+}
+.nav-btn {
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700;
+  padding: 7px 11px; border-radius: 10px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+}
+.nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.nav-btn.primary { background: rgba(217,180,90,0.2); color: var(--gold-bright); }
+
+.dock-panel {
+  display: none; flex-direction: column; gap: 7px;
+  padding-top: 6px; border-top: 1px solid var(--border);
+}
+.dock-panel.open { display: flex; }
+.dock-row {
+  display: flex; align-items: center; gap: 5px; overflow-x: auto; padding-bottom: 2px;
+}
+.dock-row::-webkit-scrollbar { display: none; }
+
+.tool-btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: inherit; font-size: 11.5px; font-weight: 700;
+  padding: 6px 9px; border-radius: 9px; cursor: pointer;
+  white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+}
+.tool-btn.active {
+  background: var(--gold); color: #1b1200; border-color: #fff2c2;
+}
+.swatch {
+  width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.35);
+  cursor: pointer; flex-shrink: 0; transition: transform 0.12s;
+}
+.swatch.active { transform: scale(1.18); border-color: #fff; box-shadow: 0 0 0 2px var(--gold-bright); }
+
+/* In-Reader Popup (MUST be inside #readerOverlay so it works in Fullscreen!) */
+.reader-modal {
+  position: absolute; inset: 0; z-index: 40;
+  background: rgba(0,0,0,0.68); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center; padding: 14px;
+}
+.reader-modal.open { display: flex; }
+.reader-modal-card {
+  background: var(--surface); border: 1.5px solid var(--border-strong);
+  border-radius: 15px; padding: 15px; width: 100%; max-width: 380px;
+  color: var(--text); box-shadow: 0 18px 45px rgba(0,0,0,0.65);
+}
+
+/* Toast (both global and inside reader) */
+.toast-box {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  z-index: 200; background: #102b22; color: #f6f1e4;
+  border: 1.5px solid var(--gold); border-radius: 12px;
+  padding: 9px 14px; font-size: 12.5px; font-weight: 600;
+  display: none; align-items: center; gap: 10px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.55); max-width: 92vw;
+}
+.toast-box.show { display: flex; }
+#readerToast {
+  position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+  z-index: 50; background: rgba(16, 43, 34, 0.96); color: #f6f1e4;
+  border: 1.5px solid var(--gold); border-radius: 12px;
+  padding: 8px 13px; font-size: 12px; font-weight: 700;
+  display: none; align-items: center; gap: 10px;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.55); max-width: 92%;
+}
+#readerToast.show { display: flex; }
+
+@media (max-width: 640px) {
+  .brand h1 { font-size: 18px; }
+  table.matrix td.cell { width: 37px; height: 34px; min-width: 37px; font-size: 11.5px; }
+  .kpi-val { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-wrap">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand">
+        <div class="brand-emblem">۞</div>
+        <div>
+          <h1>Hafızlık &amp; Mushaf Takip</h1>
+          <div class="brand-sub">
+            <span>20 Dönüş × 30 Cüz • 600 Sayfa</span>
+            <span id="savePill" class="save-pill ok">✓ Otomatik Kayıt</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <label class="btn btn-gold" for="pdfFileInput" id="pdfUploadBtn">📖 Mushaf PDF Seç</label>
+        <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none">
+        <button class="btn" id="calibBtn" title="PDF Sayfa Eşitleme">⚙ Eşitle (<span id="offsetBadge">+2</span>)</button>
+        <button class="btn" id="backupBtn" title="JSON Yedek İndir">💾 Yedekle</button>
+        <label class="btn" for="restoreInput" title="JSON Yedek Yükle">📂 Yükle</label>
+        <input type="file" id="restoreInput" accept=".json,application/json" style="display:none">
+        <button class="btn btn-icon" id="themeBtn" title="Tema Değiştir">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- PDF PERSISTENCE BANNER -->
+  <div id="pdfBanner" class="pdf-banner">
+    <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:220px;">
+      <span id="pdfStatusIcon" style="font-size:18px;">⏳</span>
+      <div>
+        <div id="pdfStatusTitle" style="font-weight:700;font-size:13px;">Kayıtlı Mushaf kontrol ediliyor...</div>
+        <div id="pdfStatusSub" style="font-size:11.5px;color:var(--text-muted);">1. Cüz 1. Dönüş = S.20 (PDF 22) • 13. Cüz 1. Dönüş = S.260 (PDF 262)</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-ok" id="quickOpenLastBtn" style="display:none;">📖 Son Sayfayı Aç</button>
+      <button class="btn btn-sm btn-danger" id="clearPdfBtn" style="display:none;">PDF Kaldır</button>
+    </div>
+    <div class="pdf-progress-wrap" id="pdfProgressWrap">
+      <div class="pdf-progress-bar" id="pdfProgressBar"></div>
+    </div>
+  </div>
+
+  <!-- KPI SUMMARY -->
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <!-- TABS -->
+  <nav class="tabs-bar">
+    <button class="tab-btn active" data-tab="matrix">📜 Ana Matris (600)</button>
+    <button class="tab-btn" data-tab="repair">🛠️ Tamir Listesi</button>
+    <button class="tab-btn" data-tab="daily">📅 Günlük Plan</button>
+    <button class="tab-btn" data-tab="rounds">🔄 Yıllık Turlar</button>
+    <button class="tab-btn" data-tab="stats">📊 İstatistikler</button>
+  </nav>
+
+  <!-- TAB 1: MATRIX -->
+  <section id="tab-matrix" class="tab-panel active">
+    <div class="card">
+      <div class="matrix-controls">
+        <div class="seg-group" id="clickModeGroup">
+          <button class="seg-btn active" data-mode="mushaf">📖 Mushaf Aç</button>
+          <button class="seg-btn" data-mode="detail">📝 Detay</button>
+          <button class="seg-btn" data-mode="brush">🎨 Fırça</button>
+        </div>
+
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <select id="filterLevel" class="input-sm">
+            <option value="all">Tüm Seviyeler (600)</option>
+            <option value="1">Çok Zayıf</option>
+            <option value="2">Zayıf / Ham</option>
+            <option value="3">Orta</option>
+            <option value="4">İyi</option>
+            <option value="5">Sağlam / Has</option>
+            <option value="0">Yapılmadı (Yeni Ezber)</option>
+            <option value="marked">Çizimli / İğneli Sayfalar</option>
+          </select>
+
+          <input type="number" id="jumpPageInput" class="input-sm" min="1" max="600" placeholder="Sayfa (1-600)" style="width:118px;">
+          <button class="btn btn-sm btn-gold" id="jumpOpenBtn">Aç</button>
+        </div>
+      </div>
+
+      <div class="legend-bar" id="legendBar"></div>
+
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <span>★ Altın çizgi (18. Dönüş, 24–25. Cüz arası): <b>Ezber Sınırı</b> (534 Ham / 66 Yeni)</span>
+        <span>Sarı nokta: Çizim • Pembe nokta: İğne Notu • Sağ üst rakam: Tekrar</span>
+      </div>
+
+      <div class="matrix-scroll" id="matrixScroll">
+        <table class="matrix" id="matrixTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: REPAIR LIST -->
+  <section id="tab-repair" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>🛠️ Zayıf Sayfa Tamir Listesi</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select id="repairSort" class="input-sm">
+            <option value="priority">Öncelik (En Zayıf &amp; En Eski)</option>
+            <option value="donus">Dönüş Sırasına Göre</option>
+            <option value="cuz">Cüz Sırasına Göre</option>
+          </select>
+          <select id="repairLimit" class="input-sm">
+            <option value="30">İlk 30 Sayfa</option>
+            <option value="60">İlk 60 Sayfa</option>
+            <option value="150">İlk 150 Sayfa</option>
+            <option value="600">Tümü</option>
+          </select>
+        </div>
+      </div>
+      <div id="repairList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: DAILY PLAN -->
+  <section id="tab-daily" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>📅 Bugünün Çalışma Planı</span>
+        <button class="btn btn-sm btn-gold" id="regenDailyBtn">🔄 Yeni Liste Oluştur</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">
+        <select id="dailyStrategy" class="input-sm">
+          <option value="recover">Sadece Toparlama (%100 Zayıf Tekrar)</option>
+          <option value="balanced" selected>Dengeli (%80 Toparlama / %20 Yeni Ezber)</option>
+          <option value="finish">Hızlı Bitiş (%50 Yeni / %50 Tekrar)</option>
+        </select>
+        <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:5px;">
+          Günlük Sayfa:
+          <input type="number" id="dailyCount" class="input-sm" min="1" max="40" value="10" style="width:66px;">
+        </label>
+      </div>
+      <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:10px;">
+        İşaretlediğinde sayfanın tekrarı <b>+1</b> artar; yanlışlıkla basıp işareti kaldırırsan otomatik <b>−1</b> geri alınır.
+      </div>
+      <div id="dailyList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: YEARLY ROUNDS -->
+  <section id="tab-rounds" class="tab-panel">
+    <div class="card">
+      <div class="card-title"><span>🔄 Yıllar Boyu Çark &amp; Hatim Günlüğü</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
+        <input type="text" id="roundTitle" class="input-sm" placeholder="Tur adı (Örn: 1. Toparlama Çarkı)">
+        <input type="date" id="roundStart" class="input-sm">
+        <input type="date" id="roundEnd" class="input-sm">
+        <input type="text" id="roundNote" class="input-sm" placeholder="Kısa not / kalite">
+        <button class="btn btn-gold" id="addRoundBtn">+ Tur Kaydet</button>
+      </div>
+      <div id="roundsList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: STATS -->
+  <section id="tab-stats" class="tab-panel">
+    <div class="stat-grid">
+      <div class="card">
+        <div class="card-title"><span>🎯 Seviye Dağılımı (600 Sayfa)</span></div>
+        <div id="statsLevels"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>📉 Dönüş Bazlı Sağlamlık (1–20)</span></div>
+        <div id="statsDonus"></div>
+      </div>
+      <div class="card" style="grid-column:1 / -1;">
+        <div class="card-title"><span>📚 Cüz Bazlı Sağlamlık (1–30)</span></div>
+        <div id="statsCuz" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 18px;"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3 id="detailTitle">Sayfa 20</h3>
+      <button class="btn btn-sm" id="closeDetailBtn">✕ Kapat</button>
+    </div>
+    <div id="detailSubtitle" style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;"></div>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+      <button class="btn btn-gold" id="detailOpenMushafBtn" style="flex:1;justify-content:center;">📖 Tam Ekran Mushaf'ta Aç</button>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:var(--gold-bright);margin-bottom:4px;">Sağlamlık Derecesi</div>
+    <div class="lv-picker" id="detailLvPicker"></div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg-2);border:1px solid var(--border);border-radius:10px;padding:9px 12px;margin:10px 0;">
+      <div>
+        <div style="font-size:12px;font-weight:700;">Tekrar Sayısı</div>
+        <div id="detailLastDate" style="font-size:11px;color:var(--text-muted);">Son tekrar: —</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-sm btn-danger" id="detailRepMinus">−1</button>
+        <span id="detailRepVal" style="font-size:18px;font-weight:800;min-width:28px;text-align:center;">0</span>
+        <button class="btn btn-sm btn-ok" id="detailRepPlus">+1</button>
+      </div>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:var(--gold-bright);margin:10px 0 4px;">Sayfa Notu / Müteşabih Hatırlatma</div>
+    <textarea class="note-area" id="detailNoteInput" placeholder="Örn: Sayfa başı geçişi, karışan ayet, durak notu..."></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+      <button class="btn btn-gold" id="saveDetailNoteBtn">✓ Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- CALIBRATION MODAL -->
+<div class="modal-backdrop" id="calibModal">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>⚙ PDF Sayfa Eşitleme</h3>
+      <button class="btn btn-sm" id="closeCalibBtn">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--text-muted);margin-top:0;line-height:1.5;">
+      Diyanet Mushaf PDF'lerinde kapak ve Fatiha nedeniyle Mushaf'ın <b>1. sayfası</b> genelde PDF'in <b>3. sayfasına</b> denk gelir (Fark: <b>+2</b>).
+    </p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0;">
+      <button class="btn" id="calibMinus">−1</button>
+      <div style="text-align:center;">
+        <div id="calibValDisplay" style="font-size:26px;font-weight:800;color:var(--gold-bright);">+2</div>
+        <div style="font-size:11px;color:var(--text-muted);">PDF Farkı</div>
+      </div>
+      <button class="btn" id="calibPlus">+1</button>
+    </div>
+    <div id="calibPreview" style="background:var(--bg-2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.7;"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:14px;">
+      <button class="btn btn-sm" id="calibResetBtn">Varsayılana Dön (+2)</button>
+      <button class="btn btn-gold" id="calibDoneBtn">Tamam</button>
+    </div>
+  </div>
+</div>
+
+<!-- FULLSCREEN INTERACTIVE MUSHAF READER -->
+<div id="readerOverlay">
+  <!-- Normal Top Bar -->
+  <div class="reader-top">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button class="btn btn-sm" id="readerCloseBtn">← Matris</button>
+      <div id="readerHeaderBadge" style="font-size:12.5px;font-weight:800;color:var(--gold-bright);white-space:nowrap;">
+        S.20 • 1. Cüz • 1. Dönüş
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <button class="btn btn-sm" id="readerNavModeBtn" title="Gezinme Sırası">Sıra: Dönüş</button>
+      <button class="btn btn-sm" id="readerZoomOut">−</button>
+      <button class="btn btn-sm" id="readerZoomFit">Sığdır</button>
+      <button class="btn btn-sm" id="readerZoomIn">+</button>
+      <button class="btn btn-sm" id="readerFilterBtn">🎨 Orijinal</button>
+      <button class="btn btn-sm" id="readerCleanBtn">✨ Sade</button>
+      <button class="btn btn-sm btn-gold" id="readerFsBtn">⛶ Tam Ekran</button>
+    </div>
+  </div>
+
+  <!-- Floating Bar visible during Sade / Clean Mode -->
+  <div class="clean-floating-bar">
+    <div class="clean-pill" id="cleanPagePill">S.20 • 1.Cüz • 1.Dönüş</div>
+    <div style="display:flex;gap:5px;">
+      <button class="clean-btn" id="cleanExitBtn">Menü</button>
+      <button class="clean-btn" id="cleanCloseBtn">✕</button>
+    </div>
+  </div>
+
+  <!-- Reader Stage -->
+  <div class="reader-stage" id="readerStage">
+    <div class="reader-no-pdf" id="readerNoPdf" style="display:none;">
+      <div style="font-size:34px;margin-bottom:8px;">📖</div>
+      <h3 style="margin:0 0 8px;font-family:'Cormorant Garamond',serif;font-size:24px;color:var(--gold-bright);">Mushaf PDF Henüz Seçilmedi</h3>
+      <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin:0 0 14px;">
+        Telefonundaki <b>Kuran.pdf</b> dosyasını bir kez seçtiğinde cihaz hafızasına kalıcı olarak kaydedilir ve her sayfada otomatik açılır.
+      </p>
+      <label class="btn btn-gold" for="pdfFileInput" style="justify-content:center;">📂 Kuran PDF Dosyasını Seç</label>
+    </div>
+
+    <div class="page-frame" id="pageFrame" style="display:none;">
+      <canvas id="pdfCanvas"></canvas>
+      <canvas id="drawCanvas"></canvas>
+      <div id="pinsLayer"></div>
+      <div id="curtainLayer">
+        <div class="curtain-handle" id="curtainHandle">☰ Ezber Perdesi (Sürükle)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav + Collapsible Tools Dock (Active in BOTH Normal & Fullscreen/Clean Modes!) -->
+  <div class="reader-bottom">
+    <div class="nav-row">
+      <button class="nav-btn" id="readerPrevBtn">◀ Önceki</button>
+      <div style="display:flex;align-items:center;gap:5px;">
+        <button class="nav-btn primary" id="toggleDockBtn">✏️ Araçlar</button>
+        <button class="nav-btn" id="readerQuickNoteBtn" title="Sayfa Notu">📝</button>
+      </div>
+      <button class="nav-btn" id="readerNextBtn">Sonraki ▶</button>
+    </div>
+
+    <div class="dock-panel" id="readerDock">
+      <!-- Row 1: Drawing & Study Tools -->
+      <div class="dock-row">
+        <button class="tool-btn active" data-tool="hand">✋ Gezin</button>
+        <button class="tool-btn" data-tool="highlighter">🖍️ Fosforlu</button>
+        <button class="tool-btn" data-tool="pen">🖊️ Kalem</button>
+        <button class="tool-btn" data-tool="eraser">🧹 Silgi</button>
+        <button class="tool-btn" data-tool="pin">📌 İğne Ekle</button>
+        <button class="tool-btn" id="togglePinsVisBtn">👁️ İğneler</button>
+        <button class="tool-btn" id="undoStrokeBtn">↩ Geri Al</button>
+        <button class="tool-btn" id="clearDrawBtn">🗑 Temizle</button>
+      </div>
+
+      <!-- Row 2: Colors & Stroke Sizes + Curtain -->
+      <div class="dock-row" id="drawOptionsRow">
+        <div id="colorSwatches" style="display:flex;align-items:center;gap:6px;padding:0 4px;"></div>
+        <button class="tool-btn active" data-size="sm" id="sizeSmBtn">İnce</button>
+        <button class="tool-btn" data-size="lg" id="sizeLgBtn">Kalın</button>
+        <span style="opacity:0.3;">|</span>
+        <button class="tool-btn" id="toggleCurtainBtn">🎭 Perde</button>
+        <button class="tool-btn" id="curtainOpenLineBtn" style="display:none;">▼ Satır Aç</button>
+        <button class="tool-btn" id="curtainCloseLineBtn" style="display:none;">▲ Kapat</button>
+        <button class="tool-btn" id="curtainOpacityBtn" style="display:none;">◐ Yarı Saydam</button>
+      </div>
+
+      <!-- Row 3: Quick Strength Level & Repeat (+1 / -1) -->
+      <div class="dock-row" style="justify-content:space-between;">
+        <div id="readerLevelBtns" style="display:flex;gap:4px;align-items:center;"></div>
+        <div style="display:flex;gap:4px;align-items:center;margin-left:auto;">
+          <span style="font-size:11px;color:var(--text-muted);font-weight:700;">Tekrar:</span>
+          <button class="tool-btn" id="readerRepMinus" style="color:#ff8e9c;">−1</button>
+          <span id="readerRepVal" style="font-size:13px;font-weight:800;min-width:22px;text-align:center;color:var(--gold-bright);">0</span>
+          <button class="tool-btn" id="readerRepPlus" style="color:var(--ok);">+1</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Reader Pin Editor Modal (Inside #readerOverlay for Fullscreen support) -->
+  <div class="reader-modal" id="pinModal">
+    <div class="reader-modal-card">
+      <div class="modal-hdr">
+        <h3>📌 Ayet Not İğnesi</h3>
+        <button class="btn btn-sm" id="pinModalCancel">✕</button>
+      </div>
+      <textarea class="note-area" id="pinNoteInput" placeholder="Bu kelime veya ayetle ilgili hatırlatmanı yaz (Örn: Müteşabih - Bakara 47 ile karışıyor)..."></textarea>
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;">
+        <button class="btn btn-sm btn-danger" id="pinModalDelete" style="display:none;">🗑 İğneyi Sil</button>
+        <button class="btn btn-gold" id="pinModalSave" style="margin-left:auto;">✓ Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Reader Quick Page Note Modal -->
+  <div class="reader-modal" id="quickNoteModal">
+    <div class="reader-modal-card">
+      <div class="modal-hdr">
+        <h3 id="quickNoteTitle">📝 Sayfa Notu</h3>
+        <button class="btn btn-sm" id="quickNoteCancel">✕</button>
+      </div>
+      <textarea class="note-area" id="quickNoteInput" placeholder="Bu sayfa için genel not..."></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button class="btn btn-gold" id="quickNoteSave">✓ Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Reader Toast -->
+  <div id="readerToast"></div>
+</div>
+
+<!-- GLOBAL TOAST -->
+<div class="toast-box" id="globalToast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== PDF.JS WORKER ==================== */
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  /* ==================== CONSTANTS & FORMULAS ==================== */
+  const TOTAL_PAGES = 600;
+  const LEVELS = [
+    { id: 0, name: 'Yapılmadı', short: 'Yeni', cls: 'lv-0', color: '#7f9a90' },
+    { id: 1, name: 'Çok Zayıf', short: 'Ç.Zayıf', cls: 'lv-1', color: '#d95367' },
+    { id: 2, name: 'Zayıf / Ham', short: 'Zayıf', cls: 'lv-2', color: '#e89443' },
+    { id: 3, name: 'Orta', short: 'Orta', cls: 'lv-3', color: '#e5c646' },
+    { id: 4, name: 'İyi', short: 'İyi', cls: 'lv-4', color: '#3ec49d' },
+    { id: 5, name: 'Sağlam / Has', short: 'Sağlam', cls: 'lv-5', color: '#56b9f0' }
+  ];
+
+  // Turkish Hafızlık Dönüş Formula:
+  // 1. Cüz 1. Dönüş = 20, 1. Cüz 20. Dönüş = 1, 13. Cüz 1. Dönüş = 260
+  function mushafPage(donus, cuz) {
+    return (cuz - 1) * 20 + (21 - donus);
+  }
+  function pageToDonusCuz(page) {
+    const cuz = Math.floor((page - 1) / 20) + 1;
+    const posInCuz = ((page - 1) % 20) + 1;
+    const donus = 21 - posInCuz;
+    return { donus, cuz };
+  }
+
+  /* ==================== DEFAULT STATE ==================== */
+  const STORAGE_KEY = 'hafizlik_mushaf_state_v4';
+  const IDB_NAME = 'HafizlikMushafDB_v4';
+  const IDB_VERSION = 1;
+  const CACHE_NAME = 'hafizlik-mushaf-pdf-cache-v4';
+  const CACHE_URL = '/__hafizlik_mushaf_saved__.pdf';
+  const OPFS_FILE = 'hafizlik_mushaf_saved.pdf';
+  const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB chunks
+
+  function createInitialState() {
+    const pages = {};
+    for (let d = 1; d <= 20; d++) {
+      for (let c = 1; c <= 30; c++) {
+        const p = mushafPage(d, c);
+        // 1-17. dönüşler + 18. dönüş 1-24. cüzler = Ham yapıldı (Level 2: Zayıf/Ham)
+        const isHam = (d <= 17) || (d === 18 && c <= 24);
+        pages[p] = {
+          level: isHam ? 2 : 0,
+          repeats: 0,
+          lastDate: '',
+          note: '',
+          strokes: [],
+          pins: []
+        };
+      }
+    }
+    return {
+      version: 4,
+      theme: 'emerald',
+      pdfOffset: 2,
+      lastPage: 20,
+      navMode: 'donus', // 'donus' or 'mushaf'
+      filterMode: 'orig', // 'orig', 'warm', 'night'
+      pages,
+      rounds: [],
+      dailyPlan: {
+        date: '',
+        strategy: 'balanced',
+        count: 10,
+        items: [] // { page, done }
+      }
+    };
+  }
+
+  let state = createInitialState();
+  let clickMode = 'mushaf'; // 'mushaf' | 'detail' | 'brush'
+  let brushLevel = 4;
+  let isPainting = false;
+  let activeDetailPage = null;
+
+  // PDF Runtime
+  let pdfDoc = null;
+  let pdfBlobUrl = null;
+  let pdfTotalPages = 0;
+  let pdfFileName = '';
+  let currentReaderPage = 20;
+  let readerZoom = 1.0;
+  let currentRenderTask = null;
+
+  // Drawing Runtime
+  let activeTool = 'hand'; // 'hand' | 'highlighter' | 'pen' | 'eraser' | 'pin'
+  let drawSize = 'sm';
+  let showPins = true;
+  const HL_COLORS = [
+    { name: 'Sarı', hex: '#ffe44d' },
+    { name: 'Turuncu', hex: '#ff9a3c' },
+    { name: 'Pembe', hex: '#ff6ba9' },
+    { name: 'Yeşil', hex: '#52e58e' }
+  ];
+  const PEN_COLORS = [
+    { name: 'Kırmızı', hex: '#e63946' },
+    { name: 'Altın', hex: '#c88d12' },
+    { name: 'Mavi', hex: '#1d70d8' },
+    { name: 'Siyah', hex: '#141414' }
+  ];
+  let hlColor = HL_COLORS[0].hex;
+  let penColor = PEN_COLORS[0].hex;
+  let isDrawingStroke = false;
+  let currentStroke = null;
+  let editingPinId = null;
+  let pendingPinCoords = null;
+
+  // Curtain Runtime
+  let curtainActive = false;
+  let curtainHeightPct = 55;
+  let curtainSemi = false;
+
+  /* ==================== INDEXEDDB HELPER ==================== */
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('chunks')) db.createObjectStore('chunks');
+        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPut(storeName, key, val) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).put(val, key);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  async function idbGet(storeName, key) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => { db.close(); resolve(req.result); };
+      req.onerror = () => { db.close(); reject(req.error); };
+    });
+  }
+
+  async function idbClear(storeName) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  /* ==================== STATE PERSISTENCE ==================== */
+  let saveTimer = null;
+  function saveState(instant = false) {
+    const doSave = async () => {
+      try {
+        const json = JSON.stringify(state);
+        localStorage.setItem(STORAGE_KEY, json);
+        try { await idbPut('meta', 'app_state', json); } catch (_) {}
+        const pill = document.getElementById('savePill');
+        if (pill) {
+          pill.className = 'save-pill ok';
+          pill.textContent = '✓ Kaydedildi';
+        }
+      } catch (err) {
+        console.warn('State save error:', err);
+        const pill = document.getElementById('savePill');
+        if (pill) {
+          pill.className = 'save-pill warn';
+          pill.textContent = '⚠ Yerel kayıt kısıtlı';
+        }
+      }
+    };
+    if (instant) { doSave(); return; }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(doSave, 180);
+  }
+
+  async function loadState() {
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (_) {}
+    if (!raw) {
+      try { raw = await idbGet('meta', 'app_state'); } catch (_) {}
+    }
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.pages) {
+          const base = createInitialState();
+          state = Object.assign(base, parsed);
+          // Ensure all 600 pages exist with full schema
+          for (let p = 1; p <= TOTAL_PAGES; p++) {
+            const cur = state.pages[p] || base.pages[p];
+            state.pages[p] = {
+              level: typeof cur.level === 'number' ? cur.level : base.pages[p].level,
+              repeats: Number(cur.repeats) || 0,
+              lastDate: cur.lastDate || '',
+              note: cur.note || '',
+              strokes: Array.isArray(cur.strokes) ? cur.strokes : [],
+              pins: Array.isArray(cur.pins) ? cur.pins : []
+            };
+          }
+          if (!Array.isArray(state.rounds)) state.rounds = [];
+          if (!state.dailyPlan) state.dailyPlan = base.dailyPlan;
+        }
+      } catch (e) { console.warn('State parse failed:', e); }
+    }
+    applyTheme(state.theme);
+    document.getElementById('offsetBadge').textContent = (state.pdfOffset >= 0 ? '+' : '') + state.pdfOffset;
+  }
+
+  /* ==================== 3-TIER PERSISTENT PDF STORAGE ==================== */
+  function setPdfBanner(type, icon, title, sub, progressPct = null) {
+    const b = document.getElementById('pdfBanner');
+    b.className = 'pdf-banner ' + (type || '');
+    document.getElementById('pdfStatusIcon').textContent = icon;
+    document.getElementById('pdfStatusTitle').textContent = title;
+    document.getElementById('pdfStatusSub').textContent = sub;
+    const pw = document.getElementById('pdfProgressWrap');
+    const pb = document.getElementById('pdfProgressBar');
+    if (progressPct !== null) {
+      pw.style.display = 'block';
+      pb.style.width = Math.max(0, Math.min(100, progressPct)) + '%';
+    } else {
+      pw.style.display = 'none';
+    }
+  }
+
+  async function requestPersistentStorage() {
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        await navigator.storage.persist();
+      }
+    } catch (_) {}
+  }
+
+  async function savePdfPersistent(file) {
+    await requestPersistentStorage();
+    setPdfBanner('', '⏳', 'Mushaf PDF cihaz hafızasına kaydediliyor...', file.name, 10);
+
+    const savedEngines = [];
+    const blob = new Blob([file], { type: 'application/pdf' });
+
+    // Tier 1: Cache API (Best on HTTPS / GitHub Pages)
+    try {
+      if ('caches' in window && location.protocol.startsWith('http')) {
+        const cache = await caches.open(CACHE_NAME);
+        const res = new Response(blob, {
+          headers: {
+            'Content-Type': 'application/pdf',
+            'X-File-Name': encodeURIComponent(file.name)
+          }
+        });
+        await cache.put(CACHE_URL, res);
+        const check = await cache.match(CACHE_URL);
+        if (check) savedEngines.push('Cache');
+      }
+    } catch (e) { console.warn('Cache API save skipped:', e); }
+    setPdfBanner('', '⏳', 'Mushaf PDF kaydediliyor...', 'Katman 1/3 tamamlandı', 35);
+
+    // Tier 2: OPFS
+    try {
+      if (navigator.storage && navigator.storage.getDirectory) {
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getFileHandle(OPFS_FILE, { create: true });
+        if (handle.createWritable) {
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedEngines.push('OPFS');
+        }
+      }
+    } catch (e) { console.warn('OPFS save skipped:', e); }
+    setPdfBanner('', '⏳', 'Mushaf PDF kaydediliyor...', 'Katman 2/3 tamamlandı', 60);
+
+    // Tier 3: Chunked IndexedDB (separate fresh transaction per 4MB chunk!)
+    if (savedEngines.length === 0) {
+      try {
+        await idbClear('chunks');
+        const totalSize = file.size;
+        const totalChunks = Math.ceil(totalSize / CHUNK_SIZE);
+        for (let i = 0; i < totalChunks; i++) {
+          const start = i * CHUNK_SIZE;
+          const end = Math.min(totalSize, start + CHUNK_SIZE);
+          const sliceBuf = await file.slice(start, end).arrayBuffer();
+          await idbPut('chunks', 'chunk_' + i, sliceBuf);
+          const pct = 60 + Math.round(((i + 1) / totalChunks) * 35);
+          setPdfBanner('', '⏳', `Mushaf PDF kaydediliyor (${i + 1}/${totalChunks})...`, file.name, pct);
+        }
+        await idbPut('meta', 'pdf_info', { name: file.name, size: totalSize, totalChunks, savedAt: Date.now() });
+        const verify = await idbGet('meta', 'pdf_info');
+        if (verify && verify.totalChunks === totalChunks) savedEngines.push('IndexedDB');
+      } catch (e) { console.warn('IDB chunk save failed:', e); }
+    } else {
+      try {
+        await idbPut('meta', 'pdf_meta_light', { name: file.name, size: file.size, engines: savedEngines, savedAt: Date.now() });
+      } catch (_) {}
+    }
+
+    setPdfBanner('', '⏳', 'Mushaf doğrulanıyor ve açılıyor...', file.name, 95);
+    await mountPdfBlob(blob, file.name, savedEngines);
+  }
+
+  async function tryRestoreSavedPdf() {
+    // Optional: Check if Kuran.pdf was uploaded alongside index.html in the same folder
+    if (location.protocol.startsWith('http')) {
+      try {
+        const res = await fetch('./Kuran.pdf', { method: 'HEAD' });
+        if (res.ok) {
+          const full = await fetch('./Kuran.pdf');
+          const b = await full.blob();
+          if (b.size > 100000) {
+            await mountPdfBlob(b, 'Kuran.pdf', ['Sunucu']);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Tier 1: Cache API
+    try {
+      if ('caches' in window) {
+        const cache = await caches.open(CACHE_NAME);
+        const match = await cache.match(CACHE_URL);
+        if (match) {
+          const b = await match.blob();
+          if (b && b.size > 50000) {
+            const fname = decodeURIComponent(match.headers.get('X-File-Name') || 'Kuran.pdf');
+            await mountPdfBlob(b, fname, ['Cache']);
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Tier 2: OPFS
+    try {
+      if (navigator.storage && navigator.storage.getDirectory) {
+        const root = await navigator.storage.getDirectory();
+        const handle = await root.getFileHandle(OPFS_FILE);
+        const file = await handle.getFile();
+        if (file && file.size > 50000) {
+          const meta = await idbGet('meta', 'pdf_meta_light').catch(() => null);
+          await mountPdfBlob(file, (meta && meta.name) || 'Kuran.pdf', ['OPFS']);
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // Tier 3: Chunked IndexedDB
+    try {
+      const info = await idbGet('meta', 'pdf_info');
+      if (info && info.totalChunks > 0) {
+        setPdfBanner('', '⏳', 'Kayıtlı Mushaf yükleniyor...', info.name, 30);
+        const parts = [];
+        for (let i = 0; i < info.totalChunks; i++) {
+          const chunk = await idbGet('chunks', 'chunk_' + i);
+          if (!chunk) throw new Error('Eksik parça');
+          parts.push(chunk);
+        }
+        const blob = new Blob(parts, { type: 'application/pdf' });
+        await mountPdfBlob(blob, info.name || 'Kuran.pdf', ['IndexedDB']);
+        return;
+      }
+    } catch (_) {}
+
+    // Not found
+    const isFileOrSandbox = !location.protocol.startsWith('http');
+    if (isFileOrSandbox) {
+      setPdfBanner('warn', '⚠️', 'Mushaf PDF seçilmedi (Yerel / Geçici dosya modu)',
+        'Kalıcı PDF hafızası için bu dosyayı GitHub Pages (https://) adresinden açın. Şimdi de geçici olarak PDF seçip kullanabilirsiniz.');
+    } else {
+      setPdfBanner('', '📖', 'Mushaf PDF Bağlı Değil — Bir Kez Seçin',
+        'Sağ üstteki "Mushaf PDF Seç" butonundan Kuran.pdf dosyanı bir kez seç; sonraki açılışlarda otomatik hazır olur.');
+    }
+  }
+
+  async function mountPdfBlob(blob, name, engines) {
+    if (!window.pdfjsLib) {
+      setPdfBanner('warn', '⚠️', 'PDF motoru yüklenemedi', 'İnternet bağlantınızı kontrol edip sayfayı yenileyin.');
+      return;
+    }
+    try {
+      if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl);
+      pdfBlobUrl = URL.createObjectURL(blob);
+      const loadingTask = pdfjsLib.getDocument({ url: pdfBlobUrl, cMapPacked: true });
+      pdfDoc = await loadingTask.promise;
+      pdfTotalPages = pdfDoc.numPages;
+      pdfFileName = name;
+
+      const engineLabel = engines.length ? `Kalıcı Hafıza (${engines.join(' + ')})` : 'Sadece Bu Oturum';
+      const mb = (blob.size / (1024 * 1024)).toFixed(1);
+      setPdfBanner(
+        engines.length ? 'ready' : 'warn',
+        engines.length ? '✅' : '⚠️',
+        `Mushaf Hazır ✓ — ${name} (${pdfTotalPages} sayfa, ${mb} MB)`,
+        `${engineLabel} • S.20 → PDF ${20 + state.pdfOffset} • S.260 → PDF ${260 + state.pdfOffset}`
+      );
+      document.getElementById('quickOpenLastBtn').style.display = 'inline-flex';
+      document.getElementById('clearPdfBtn').style.display = 'inline-flex';
+      document.getElementById('pdfUploadBtn').textContent = '🔄 PDF Değiştir';
+
+      if (document.getElementById('readerOverlay').classList.contains('open')) {
+        renderReaderPage();
+      }
+    } catch (err) {
+      console.error('PDF mount error:', err);
+      setPdfBanner('warn', '❌', 'PDF açılamadı', 'Dosya bozuk olabilir veya bellek yetmedi. Lütfen tekrar seçin.');
+    }
+  }
+
+  async function clearSavedPdf() {
+    if (!confirm('Kayıtlı Mushaf PDF dosyasını cihaz hafızasından kaldırmak istiyor musun? (Çizimlerin ve takip kayıtların silinmez.)')) return;
+    try { if ('caches' in window) await caches.delete(CACHE_NAME); } catch (_) {}
+    try {
+      if (navigator.storage && navigator.storage.getDirectory) {
+        const root = await navigator.storage.getDirectory();
+        await root.removeEntry(OPFS_FILE);
+      }
+    } catch (_) {}
+    try { await idbClear('chunks'); await idbPut('meta', 'pdf_info', null); } catch (_) {}
+    if (pdfBlobUrl) { URL.revokeObjectURL(pdfBlobUrl); pdfBlobUrl = null; }
+    pdfDoc = null; pdfTotalPages = 0; pdfFileName = '';
+    document.getElementById('quickOpenLastBtn').style.display = 'none';
+    document.getElementById('clearPdfBtn').style.display = 'none';
+    document.getElementById('pdfUploadBtn').textContent = '📖 Mushaf PDF Seç';
+    setPdfBanner('', '📖', 'Mushaf PDF kaldırıldı', 'Yeni PDF seçmek için "Mushaf PDF Seç" butonunu kullanabilirsin.');
+    showToast('Mushaf PDF kaldırıldı (takip verilerin korundu).');
+  }
+
+  /* ==================== TOASTS ==================== */
+  let toastTimer = null;
+  function showToast(msg, undoFn = null) {
+    const inReader = document.getElementById('readerOverlay').classList.contains('open');
+    const el = document.getElementById(inReader ? 'readerToast' : 'globalToast');
+    el.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (undoFn) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-gold';
+      btn.textContent = 'Geri Al';
+      btn.onclick = () => { undoFn(); el.classList.remove('show'); };
+      el.appendChild(btn);
+    }
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), undoFn ? 4500 : 2500);
+  }
+
+  /* ==================== THEME ==================== */
+  function applyTheme(theme) {
+    state.theme = theme === 'parchment' ? 'parchment' : 'emerald';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.getElementById('themeBtn').textContent = state.theme === 'emerald' ? '☀️' : '🌙';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.content = state.theme === 'emerald' ? '#071a14' : '#f6efe2';
+  }
+
+  /* ==================== PAGE MUTATIONS WITH UNDO ==================== */
+  function todayStr() {
+    const d = new Date();
+    return d.toISOString().slice(0, 10);
+  }
+
+  function changePageRepeat(page, delta) {
+    const pd = state.pages[page];
+    if (!pd) return;
+    const prevReps = pd.repeats;
+    const prevDate = pd.lastDate;
+    const nextReps = Math.max(0, pd.repeats + delta);
+    if (nextReps === prevReps) return;
+    pd.repeats = nextReps;
+    if (delta > 0) pd.lastDate = todayStr();
+    saveState();
+    refreshAllViews();
+    if (document.getElementById('readerOverlay').classList.contains('open') && currentReaderPage === page) {
+      updateReaderControls();
+    }
+    if (activeDetailPage === page && document.getElementById('detailModal').classList.contains('open')) {
+      openDetailModal(page);
+    }
+    showToast(
+      `Sayfa ${page} tekrar: ${nextReps} (${delta > 0 ? '+1' : '−1'})`,
+      () => {
+        pd.repeats = prevReps;
+        pd.lastDate = prevDate;
+        saveState();
+        refreshAllViews();
+        if (document.getElementById('readerOverlay').classList.contains('open') && currentReaderPage === page) updateReaderControls();
+        if (activeDetailPage === page && document.getElementById('detailModal').classList.contains('open')) openDetailModal(page);
+      }
+    );
+  }
+
+  function setPageLevel(page, newLevel, silent = false) {
+    const pd = state.pages[page];
+    if (!pd || pd.level === newLevel) return;
+    const prevLevel = pd.level;
+    pd.level = newLevel;
+    saveState();
+    refreshAllViews();
+    if (document.getElementById('readerOverlay').classList.contains('open') && currentReaderPage === page) {
+      updateReaderControls();
+    }
+    if (!silent) {
+      showToast(`Sayfa ${page} → ${LEVELS[newLevel].name}`, () => {
+        pd.level = prevLevel;
+        saveState();
+        refreshAllViews();
+        if (document.getElementById('readerOverlay').classList.contains('open') && currentReaderPage === page) updateReaderControls();
+      });
+    }
+  }
+
+  /* ==================== RENDER KPI & LEGEND ==================== */
+  function renderKPIs() {
+    const counts = [0, 0, 0, 0, 0, 0];
+    let totalReps = 0, markedCount = 0;
+    for (let p = 1; p <= TOTAL_PAGES; p++) {
+      const pd = state.pages[p];
+      counts[pd.level]++;
+      totalReps += pd.repeats;
+      if (pd.strokes.length > 0 || pd.pins.length > 0 || pd.note.trim()) markedCount++;
+    }
+    const memorized = TOTAL_PAGES - counts[0];
+    const strong = counts[4] + counts[5];
+    const weak = counts[1] + counts[2];
+
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Ham / Ezberli</div>
+        <div class="kpi-val">${memorized} <span style="font-size:12px;color:var(--text-muted)">/ 600</span></div>
+        <div class="kpi-sub">Kalan Yeni Ezber: ${counts[0]} sayfa</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sağlam + İyi</div>
+        <div class="kpi-val" style="color:var(--ok)">${strong}</div>
+        <div class="kpi-sub">%${((strong/TOTAL_PAGES)*100).toFixed(1)} sağlamlık</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tamir Bekleyen</div>
+        <div class="kpi-val" style="color:#f09c46">${weak}</div>
+        <div class="kpi-sub">Çok Zayıf: ${counts[1]} • Ham: ${counts[2]}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Toplam Tekrar</div>
+        <div class="kpi-val" style="color:var(--gold-bright)">${totalReps}</div>
+        <div class="kpi-sub">Çizim/Notlu: ${markedCount} sayfa</div>
+      </div>
+    `;
+
+    // Legend / Brush chips
+    const lb = document.getElementById('legendBar');
+    lb.innerHTML = '';
+    LEVELS.forEach(lv => {
+      const chip = document.createElement('button');
+      chip.className = `lv-chip ${lv.cls}` + (clickMode === 'brush' && brushLevel === lv.id ? ' selected' : '');
+      chip.innerHTML = `<span>${lv.name}</span><span style="opacity:0.8">(${counts[lv.id]})</span>`;
+      chip.onclick = () => {
+        if (clickMode === 'brush') {
+          brushLevel = lv.id;
+          renderKPIs();
+        } else {
+          const sel = document.getElementById('filterLevel');
+          sel.value = sel.value === String(lv.id) ? 'all' : String(lv.id);
+          renderMatrix();
+        }
+      };
+      lb.appendChild(chip);
+    });
+  }
+
+  /* ==================== RENDER MATRIX (20 DÖNÜŞ x 30 CÜZ) ==================== */
+  function renderMatrix() {
+    const tbl = document.getElementById('matrixTable');
+    const filter = document.getElementById('filterLevel').value;
+
+    let html = '<thead><tr><th class="corner">Dönüş \\ Cüz</th>';
+    for (let c = 1; c <= 30; c++) {
+      html += `<th>${c}. Cüz</th>`;
+    }
+    html += '</tr></thead><tbody>';
+
+    for (let d = 1; d <= 20; d++) {
+      html += `<tr><td class="row-hdr">${d}. Dönüş</td>`;
+      for (let c = 1; c <= 30; c++) {
+        const p = mushafPage(d, c);
+        const pd = state.pages[p];
+        const lv = LEVELS[pd.level];
+        let dimmed = false;
+        if (filter === 'marked') {
+          dimmed = !(pd.strokes.length > 0 || pd.pins.length > 0 || pd.note.trim());
+        } else if (filter !== 'all') {
+          dimmed = String(pd.level) !== filter;
+        }
+        const boundaryCls = (d === 18 && c === 24) ? ' boundary-right' : '';
+        const dimCls = dimmed ? ' dimmed' : '';
+        const repBadge = pd.repeats > 0 ? `<span class="cdot-rep">${pd.repeats}</span>` : '';
+        let dots = '';
+        if (pd.strokes.length > 0 || pd.pins.length > 0) {
+          dots = '<span class="cell-dots">' +
+            (pd.strokes.length > 0 ? '<span class="cdot cdot-draw"></span>' : '') +
+            (pd.pins.length > 0 ? '<span class="cdot cdot-pin"></span>' : '') +
+            '</span>';
+        }
+        html += `<td class="cell ${lv.cls}${boundaryCls}${dimCls}" data-page="${p}" title="Sayfa ${p} • ${c}. Cüz ${d}. Dönüş • ${lv.name} • Tekrar: ${pd.repeats}">${repBadge}<span class="cell-num">${p}</span>${dots}</td>`;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody>';
+    tbl.innerHTML = html;
+  }
+
+  /* Matrix Event Delegation (supports tap & brush drag) */
+  const matrixTable = document.getElementById('matrixTable');
+  matrixTable.addEventListener('pointerdown', (e) => {
+    const td = e.target.closest('td.cell');
+    if (!td) return;
+    const p = Number(td.dataset.page);
+    if (clickMode === 'brush') {
+      isPainting = true;
+      setPageLevel(p, brushLevel, true);
+    } else if (clickMode === 'detail') {
+      openDetailModal(p);
+    } else {
+      openReader(p);
+    }
+  });
+  matrixTable.addEventListener('pointerover', (e) => {
+    if (!isPainting || clickMode !== 'brush') return;
+    const td = e.target.closest('td.cell');
+    if (!td) return;
+    setPageLevel(Number(td.dataset.page), brushLevel, true);
+  });
+  window.addEventListener('pointerup', () => { isPainting = false; });
+
+  /* ==================== REPAIR LIST ==================== */
+  function renderRepairList() {
+    const sortBy = document.getElementById('repairSort').value;
+    const limit = Number(document.getElementById('repairLimit').value);
+    const arr = [];
+    for (let p = 1; p <= TOTAL_PAGES; p++) {
+      const pd = state.pages[p];
+      if (pd.level === 1 || pd.level === 2 || pd.level === 3) {
+        const dc = pageToDonusCuz(p);
+        arr.push({ page: p, ...dc, ...pd });
+      }
+    }
+    arr.sort((a, b) => {
+      if (sortBy === 'donus') return a.donus - b.donus || a.cuz - b.cuz;
+      if (sortBy === 'cuz') return a.cuz - b.cuz || a.donus - b.donus;
+      // priority: level asc (1 before 2 before 3), then oldest date, then fewest repeats
+      if (a.level !== b.level) return a.level - b.level;
+      if ((a.lastDate || '') !== (b.lastDate || '')) return (a.lastDate || '').localeCompare(b.lastDate || '');
+      return a.repeats - b.repeats || a.donus - b.donus;
+    });
+
+    const box = document.getElementById('repairList');
+    if (arr.length === 0) {
+      box.innerHTML = '<div style="padding:18px;text-align:center;color:var(--ok);font-weight:700;">Maşallah! Zayıf veya orta seviyede bekleyen sayfa yok.</div>';
+      return;
+    }
+    box.innerHTML = arr.slice(0, limit).map(item => {
+      const lv = LEVELS[item.level];
+      return `
+        <div class="list-item">
+          <div class="list-item-left">
+            <div class="pg-badge ${lv.cls}">${item.page}</div>
+            <div>
+              <div class="list-title">${item.cuz}. Cüz • ${item.donus}. Dönüş <span style="font-size:11px;opacity:0.8">(${lv.name})</span></div>
+              <div class="list-meta">Tekrar: <b>${item.repeats}</b> • Son: ${item.lastDate || 'Hiç'}${item.note ? ' • 📝 ' + escapeHtml(item.note.slice(0,36)) : ''}</div>
+            </div>
+          </div>
+          <div class="list-actions">
+            <button class="btn btn-sm btn-gold" onclick="window._openReader(${item.page})">📖 Aç</button>
+            <button class="btn btn-sm btn-danger" onclick="window._rep(${item.page},-1)">−1</button>
+            <button class="btn btn-sm btn-ok" onclick="window._rep(${item.page},1)">+1</button>
+            <button class="btn btn-sm" onclick="window._upgrade(${item.page})">⬆ Yükselt</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ==================== DAILY PLAN ==================== */
+  function generateDailyPlan() {
+    const strategy = document.getElementById('dailyStrategy').value;
+    const count = Math.max(1, Math.min(40, Number(document.getElementById('dailyCount').value) || 10));
+
+    let newTarget = 0;
+    if (strategy === 'balanced') newTarget = Math.max(1, Math.round(count * 0.2));
+    else if (strategy === 'finish') newTarget = Math.max(1, Math.round(count * 0.5));
+
+    // New pages in Dönüş order (18. dönüş 25-30, then 19, then 20)
+    const newPool = [];
+    for (let d = 1; d <= 20; d++) {
+      for (let c = 1; c <= 30; c++) {
+        const p = mushafPage(d, c);
+        if (state.pages[p].level === 0) newPool.push(p);
+      }
+    }
+
+    // Weak/review pool sorted by priority
+    const revPool = [];
+    for (let p = 1; p <= TOTAL_PAGES; p++) {
+      const pd = state.pages[p];
+      if (pd.level > 0) revPool.push({ page: p, ...pd, ...pageToDonusCuz(p) });
+    }
+    revPool.sort((a, b) => {
+      if (a.level !== b.level) return a.level - b.level;
+      if ((a.lastDate || '') !== (b.lastDate || '')) return (a.lastDate || '').localeCompare(b.lastDate || '');
+      return a.repeats - b.repeats || a.donus - b.donus;
+    });
+
+    const chosenNew = newPool.slice(0, newTarget).map(p => ({ page: p, done: false, type: 'new' }));
+    const revNeed = Math.max(0, count - chosenNew.length);
+    const chosenRev = revPool.slice(0, revNeed).map(x => ({ page: x.page, done: false, type: 'rev' }));
+
+    state.dailyPlan = {
+      date: todayStr(),
+      strategy,
+      count,
+      items: [...chosenRev, ...chosenNew]
+    };
+    saveState();
+    renderDailyPlan();
+    showToast('Bugünün çalışma listesi oluşturuldu.');
+  }
+
+  function renderDailyPlan() {
+    document.getElementById('dailyStrategy').value = state.dailyPlan.strategy || 'balanced';
+    document.getElementById('dailyCount').value = state.dailyPlan.count || 10;
+    const box = document.getElementById('dailyList');
+    if (!state.dailyPlan.items || state.dailyPlan.items.length === 0) {
+      generateDailyPlan();
+      return;
+    }
+    const doneCount = state.dailyPlan.items.filter(x => x.done).length;
+    let html = `<div style="margin-bottom:10px;font-size:12.5px;font-weight:700;color:var(--gold-bright);">Tamamlanan: ${doneCount} / ${state.dailyPlan.items.length} (${state.dailyPlan.date || todayStr()})</div>`;
+    html += state.dailyPlan.items.map((it, idx) => {
+      const pd = state.pages[it.page];
+      const dc = pageToDonusCuz(it.page);
+      const lv = LEVELS[pd.level];
+      const tag = it.type === 'new' ? '✨ Yeni Ezber' : '🔁 Toparlama';
+      return `
+        <div class="list-item" style="${it.done ? 'opacity:0.65;' : ''}">
+          <div class="list-item-left">
+            <input type="checkbox" ${it.done ? 'checked' : ''} onchange="window._toggleDaily(${idx})" style="width:20px;height:20px;accent-color:var(--gold);cursor:pointer;">
+            <div class="pg-badge ${lv.cls}">${it.page}</div>
+            <div>
+              <div class="list-title" style="${it.done ? 'text-decoration:line-through;' : ''}">${dc.cuz}. Cüz • ${dc.donus}. Dönüş <span style="font-size:11px;color:var(--gold)">${tag}</span></div>
+              <div class="list-meta">${lv.name} • Tekrar: ${pd.repeats}</div>
+            </div>
+          </div>
+          <div class="list-actions">
+            <button class="btn btn-sm btn-gold" onclick="window._openReader(${it.page})">📖 Aç</button>
+          </div>
+        </div>`;
+    }).join('');
+    box.innerHTML = html;
+  }
+
+  /* ==================== YEARLY ROUNDS ==================== */
+  function renderRounds() {
+    const box = document.getElementById('roundsList');
+    if (!state.rounds.length) {
+      box.innerHTML = '<div style="padding:14px;color:var(--text-muted);font-size:12.5px;text-align:center;">Henüz yıllık tekrar turu eklenmedi. Her tam çark veya hatim turunu yukarıdan kaydedebilirsin.</div>';
+      return;
+    }
+    box.innerHTML = state.rounds.map((r, i) => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(r.title)}</div>
+          <div class="list-meta">${r.start || '—'} → ${r.end || 'Devam ediyor'}${r.note ? ' • ' + escapeHtml(r.note) : ''}</div>
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="window._delRound(${i})">Sil</button>
+      </div>`).join('');
+  }
+
+  /* ==================== STATS ==================== */
+  function renderStats() {
+    const counts = [0,0,0,0,0,0];
+    for (let p = 1; p <= TOTAL_PAGES; p++) counts[state.pages[p].level]++;
+    document.getElementById('statsLevels').innerHTML = LEVELS.map(lv => {
+      const pct = ((counts[lv.id] / TOTAL_PAGES) * 100).toFixed(1);
+      return `<div class="bar-row">
+        <div class="bar-lbl">${lv.short}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${lv.color};"></div></div>
+        <div class="bar-val">${counts[lv.id]}</div>
+      </div>`;
+    }).join('');
+
+    // Per Dönüş (1-20)
+    let dHtml = '';
+    for (let d = 1; d <= 20; d++) {
+      let sum = 0;
+      for (let c = 1; c <= 30; c++) sum += state.pages[mushafPage(d, c)].level;
+      const pct = Math.round((sum / (30 * 5)) * 100);
+      const col = pct >= 70 ? '#3ec49d' : pct >= 40 ? '#e5c646' : '#e89443';
+      dHtml += `<div class="bar-row">
+        <div class="bar-lbl">${d}. Dönüş</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+        <div class="bar-val">%${pct}</div>
+      </div>`;
+    }
+    document.getElementById('statsDonus').innerHTML = dHtml;
+
+    // Per Cüz (1-30)
+    let cHtml = '';
+    for (let c = 1; c <= 30; c++) {
+      let sum = 0;
+      for (let d = 1; d <= 20; d++) sum += state.pages[mushafPage(d, c)].level;
+      const pct = Math.round((sum / (20 * 5)) * 100);
+      const col = pct >= 70 ? '#3ec49d' : pct >= 40 ? '#e5c646' : '#e89443';
+      cHtml += `<div class="bar-row">
+        <div class="bar-lbl">${c}. Cüz</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col};"></div></div>
+        <div class="bar-val">%${pct}</div>
+      </div>`;
+    }
+    document.getElementById('statsCuz').innerHTML = cHtml;
+  }
+
+  function refreshAllViews() {
+    renderKPIs();
+    renderMatrix();
+    if (document.getElementById('tab-repair').classList.contains('active')) renderRepairList();
+    if (document.getElementById('tab-daily').classList.contains('active')) renderDailyPlan();
+    if (document.getElementById('tab-rounds').classList.contains('active')) renderRounds();
+    if (document.getElementById('tab-stats').classList.contains('active')) renderStats();
+  }
+
+  /* ==================== DETAIL MODAL ==================== */
+  function openDetailModal(page) {
+    activeDetailPage = page;
+    const pd = state.pages[page];
+    const dc = pageToDonusCuz(page);
+    document.getElementById('detailTitle').textContent = `Mushaf Sayfa ${page}`;
+    document.getElementById('detailSubtitle').textContent =
+      `${dc.cuz}. Cüz • ${dc.donus}. Dönüş • PDF Sayfa ${page + state.pdfOffset} • ${pd.strokes.length} çizim, ${pd.pins.length} iğne`;
+
+    const picker = document.getElementById('detailLvPicker');
+    picker.innerHTML = LEVELS.map(lv => `
+      <button class="lv-pick-btn ${lv.cls}${pd.level === lv.id ? ' active' : ''}" data-lv="${lv.id}">
+        <span>${lv.name}</span>${pd.level === lv.id ? '<span>✓</span>' : ''}
+      </button>`).join('');
+    picker.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        setPageLevel(page, Number(b.dataset.lv));
+        openDetailModal(page);
+      };
+    });
+
+    document.getElementById('detailRepVal').textContent = pd.repeats;
+    document.getElementById('detailLastDate').textContent = 'Son tekrar: ' + (pd.lastDate || 'Henüz yok');
+    document.getElementById('detailNoteInput').value = pd.note || '';
+    document.getElementById('detailModal').classList.add('open');
+  }
+
+  /* ==================== CALIBRATION MODAL ==================== */
+  function renderCalibPreview() {
+    const off = state.pdfOffset;
+    document.getElementById('calibValDisplay').textContent = (off >= 0 ? '+' : '') + off;
+    document.getElementById('offsetBadge').textContent = (off >= 0 ? '+' : '') + off;
+    document.getElementById('calibPreview').innerHTML = `
+      • 1. Cüz 20. Dönüş (Mushaf <b>S.1</b> — Bakara başı) → <b>PDF Sayfa ${1 + off}</b><br>
+      • 1. Cüz 1. Dönüş (Mushaf <b>S.20</b> — Ve Kâlû Kûnû) → <b>PDF Sayfa ${20 + off}</b><br>
+      • 13. Cüz 1. Dönüş (Mushaf <b>S.260</b>) → <b>PDF Sayfa ${260 + off}</b><br>
+      • 30. Cüz 1. Dönüş (Mushaf <b>S.600</b>) → <b>PDF Sayfa ${600 + off}</b>
+    `;
+  }
+
+  /* ==================== FULLSCREEN MUSHAF READER ==================== */
+  function getAdjacentPage(page, dir) {
+    // dir: -1 (prev) or +1 (next)
+    if (state.navMode === 'mushaf') {
+      const target = page + dir;
+      return (target >= 1 && target <= TOTAL_PAGES) ? target : null;
+    }
+    // Dönüş order: same dönüş, next/prev cüz (1..30), then next/prev dönüş
+    const { donus, cuz } = pageToDonusCuz(page);
+    let nc = cuz + dir;
+    let nd = donus;
+    if (nc > 30) { nc = 1; nd++; }
+    else if (nc < 1) { nc = 30; nd--; }
+    if (nd < 1 || nd > 20) return null;
+    return mushafPage(nd, nc);
+  }
+
+  function openReader(page) {
+    currentReaderPage = Math.max(1, Math.min(TOTAL_PAGES, page));
+    state.lastPage = currentReaderPage;
+    saveState();
+    document.getElementById('readerOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    updateReaderControls();
+    renderReaderPage();
+  }
+
+  function closeReader() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    document.getElementById('readerOverlay').classList.remove('open', 'clean-mode');
+    document.body.style.overflow = '';
+    refreshAllViews();
+  }
+
+  function updateReaderControls() {
+    const p = currentReaderPage;
+    const pd = state.pages[p];
+    const dc = pageToDonusCuz(p);
+    const pdfNum = p + state.pdfOffset;
+    const txt = `S.${p} • ${dc.cuz}. Cüz • ${dc.donus}. Dönüş (PDF ${pdfNum})`;
+    document.getElementById('readerHeaderBadge').textContent = txt;
+    document.getElementById('cleanPagePill').textContent = `S.${p} • ${dc.cuz}.Cüz • ${dc.donus}.Dönüş`;
+
+    // Nav Mode button & Prev/Next labels
+    document.getElementById('readerNavModeBtn').textContent =
+      state.navMode === 'donus' ? 'Sıra: Dönüş' : 'Sıra: Mushaf';
+    const prevP = getAdjacentPage(p, -1);
+    const nextP = getAdjacentPage(p, 1);
+    const prevBtn = document.getElementById('readerPrevBtn');
+    const nextBtn = document.getElementById('readerNextBtn');
+    prevBtn.disabled = !prevP;
+    nextBtn.disabled = !nextP;
+    prevBtn.textContent = prevP ? `◀ S.${prevP}` : '◀ Baş';
+    nextBtn.textContent = nextP ? `S.${nextP} ▶` : 'Son ▶';
+
+    // Filter button
+    const filterNames = { orig: '🎨 Orijinal', warm: '📜 Parşömen', night: '🌙 Gece' };
+    document.getElementById('readerFilterBtn').textContent = filterNames[state.filterMode] || '🎨 Orijinal';
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    pdfCanvas.className = state.filterMode === 'warm' ? 'filter-warm' : state.filterMode === 'night' ? 'filter-night' : '';
+
+    // Quick Level Buttons inside dock
+    const lvWrap = document.getElementById('readerLevelBtns');
+    lvWrap.innerHTML = LEVELS.map(lv => `
+      <button class="tool-btn ${lv.cls}" data-rlv="${lv.id}" style="${pd.level === lv.id ? 'box-shadow:0 0 0 2px var(--gold-bright);' : 'opacity:0.72;'}">
+        ${lv.short}
+      </button>`).join('');
+    lvWrap.querySelectorAll('button').forEach(b => {
+      b.onclick = () => setPageLevel(currentReaderPage, Number(b.dataset.rlv));
+    });
+
+    // Repeat counter
+    document.getElementById('readerRepVal').textContent = pd.repeats;
+
+    // Color swatches based on tool
+    renderSwatches();
+  }
+
+  function renderSwatches() {
+    const wrap = document.getElementById('colorSwatches');
+    const palette = activeTool === 'pen' ? PEN_COLORS : HL_COLORS;
+    const current = activeTool === 'pen' ? penColor : hlColor;
+    wrap.innerHTML = palette.map(c => `
+      <button class="swatch${c.hex === current ? ' active' : ''}" data-hex="${c.hex}" title="${c.name}" style="background:${c.hex};"></button>
+    `).join('');
+    wrap.querySelectorAll('.swatch').forEach(s => {
+      s.onclick = () => {
+        if (activeTool === 'pen') penColor = s.dataset.hex;
+        else hlColor = s.dataset.hex;
+        renderSwatches();
+      };
+    });
+  }
+
+  async function renderReaderPage() {
+    const noPdfEl = document.getElementById('readerNoPdf');
+    const frameEl = document.getElementById('pageFrame');
+    if (!pdfDoc) {
+      noPdfEl.style.display = 'block';
+      frameEl.style.display = 'none';
+      return;
+    }
+    noPdfEl.style.display = 'none';
+    frameEl.style.display = 'inline-block';
+
+    const targetPdfPage = Math.max(1, Math.min(pdfTotalPages, currentReaderPage + state.pdfOffset));
+    try {
+      if (currentRenderTask) {
+        try { currentRenderTask.cancel(); } catch (_) {}
+      }
+      const page = await pdfDoc.getPage(targetPdfPage);
+      const stage = document.getElementById('readerStage');
+      const availW = Math.max(260, stage.clientWidth - 16);
+      const availH = Math.max(300, stage.clientHeight - 16);
+
+      const baseVp = page.getViewport({ scale: 1 });
+      const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
+      const cssScale = fitScale * readerZoom;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+      const cssW = Math.round(baseVp.width * cssScale);
+      const cssH = Math.round(baseVp.height * cssScale);
+      const renderVp = page.getViewport({ scale: cssScale * dpr });
+
+      const pdfCanvas = document.getElementById('pdfCanvas');
+      pdfCanvas.width = Math.round(renderVp.width);
+      pdfCanvas.height = Math.round(renderVp.height);
+      pdfCanvas.style.width = cssW + 'px';
+      pdfCanvas.style.height = cssH + 'px';
+
+      frameEl.style.width = cssW + 'px';
+      frameEl.style.height = cssH + 'px';
+
+      const drawCanvas = document.getElementById('drawCanvas');
+      drawCanvas.width = Math.round(cssW * dpr);
+      drawCanvas.height = Math.round(cssH * dpr);
+
+      const ctx = pdfCanvas.getContext('2d', { alpha: false });
+      currentRenderTask = page.render({ canvasContext: ctx, viewport: renderVp });
+      await currentRenderTask.promise;
+
+      redrawAnnotations();
+      renderPins();
+    } catch (err) {
+      if (err && err.name !== 'RenderingCancelledException') {
+        console.error('Render error:', err);
+      }
+    }
+  }
+
+  /* ==================== VECTOR DRAWING ENGINE (Normalized 0..1) ==================== */
+  function redrawAnnotations() {
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const pd = state.pages[currentReaderPage];
+    if (!pd) return;
+    const allStrokes = currentStroke ? [...pd.strokes, currentStroke] : pd.strokes;
+
+    for (const s of allStrokes) {
+      if (!s.pts || s.pts.length < 1) continue;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (s.tool === 'highlighter') {
+        ctx.globalAlpha = 0.36;
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = (s.size === 'lg' ? 0.036 : 0.022) * w;
+      } else {
+        ctx.globalAlpha = 0.94;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = (s.size === 'lg' ? 0.0085 : 0.0045) * w;
+      }
+      ctx.beginPath();
+      ctx.moveTo(s.pts[0][0] * w, s.pts[0][1] * h);
+      if (s.pts.length === 1) {
+        ctx.lineTo(s.pts[0][0] * w + 0.5, s.pts[0][1] * h + 0.5);
+      } else {
+        for (let i = 1; i < s.pts.length; i++) {
+          ctx.lineTo(s.pts[i][0] * w, s.pts[i][1] * h);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function eraseStrokeAt(nx, ny) {
+    const pd = state.pages[currentReaderPage];
+    if (!pd || !pd.strokes.length) return false;
+    const thresh = 0.032;
+    const before = pd.strokes.length;
+    pd.strokes = pd.strokes.filter(s => {
+      for (const pt of s.pts) {
+        const dx = pt[0] - nx, dy = pt[1] - ny;
+        if (dx * dx + dy * dy < thresh * thresh) return false;
+      }
+      return true;
+    });
+    if (pd.strokes.length !== before) {
+      redrawAnnotations();
+      saveState();
+      return true;
+    }
+    return false;
+  }
+
+  function setTool(tool) {
+    activeTool = tool;
+    document.querySelectorAll('#readerDock .tool-btn[data-tool]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === tool);
+    });
+    const dc = document.getElementById('drawCanvas');
+    const stage = document.getElementById('readerStage');
+    const interactive = tool !== 'hand';
+    dc.classList.toggle('interactive', interactive);
+    stage.classList.toggle('drawing-active', interactive);
+    renderSwatches();
+  }
+
+  const drawCanvas = document.getElementById('drawCanvas');
+  function getNormPos(e) {
+    const rect = drawCanvas.getBoundingClientRect();
+    return [
+      Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    ];
+  }
+
+  drawCanvas.addEventListener('pointerdown', (e) => {
+    if (activeTool === 'hand') return;
+    e.preventDefault();
+    drawCanvas.setPointerCapture(e.pointerId);
+    const [nx, ny] = getNormPos(e);
+
+    if (activeTool === 'pin') {
+      editingPinId = null;
+      pendingPinCoords = { x: nx, y: ny };
+      document.getElementById('pinNoteInput').value = '';
+      document.getElementById('pinModalDelete').style.display = 'none';
+      document.getElementById('pinModal').classList.add('open');
+      setTimeout(() => document.getElementById('pinNoteInput').focus(), 60);
+      return;
+    }
+    if (activeTool === 'eraser') {
+      isDrawingStroke = true;
+      eraseStrokeAt(nx, ny);
+      return;
+    }
+    isDrawingStroke = true;
+    currentStroke = {
+      tool: activeTool,
+      color: activeTool === 'pen' ? penColor : hlColor,
+      size: drawSize,
+      pts: [[Number(nx.toFixed(4)), Number(ny.toFixed(4))]]
+    };
+    redrawAnnotations();
+  });
+
+  drawCanvas.addEventListener('pointermove', (e) => {
+    if (!isDrawingStroke) return;
+    e.preventDefault();
+    const [nx, ny] = getNormPos(e);
+    if (activeTool === 'eraser') {
+      eraseStrokeAt(nx, ny);
+      return;
+    }
+    if (!currentStroke) return;
+    const last = currentStroke.pts[currentStroke.pts.length - 1];
+    if (Math.hypot(nx - last[0], ny - last[1]) > 0.003) {
+      currentStroke.pts.push([Number(nx.toFixed(4)), Number(ny.toFixed(4))]);
+      redrawAnnotations();
+    }
+  });
+
+  function finishStroke() {
+    if (!isDrawingStroke) return;
+    isDrawingStroke = false;
+    if (currentStroke && currentStroke.pts.length > 0) {
+      state.pages[currentReaderPage].strokes.push(currentStroke);
+      currentStroke = null;
+      redrawAnnotations();
+      saveState(true);
+    }
+  }
+  drawCanvas.addEventListener('pointerup', finishStroke);
+  drawCanvas.addEventListener('pointercancel', finishStroke);
+
+  /* ==================== PIN NOTES ==================== */
+  function renderPins() {
+    const layer = document.getElementById('pinsLayer');
+    layer.innerHTML = '';
+    if (!showPins) return;
+    const pd = state.pages[currentReaderPage];
+    if (!pd || !pd.pins.length) return;
+
+    pd.pins.forEach((pin, idx) => {
+      const el = document.createElement('button');
+      el.className = 'mushaf-pin';
+      el.style.left = (pin.x * 100) + '%';
+      el.style.top = (pin.y * 100) + '%';
+      el.title = pin.text;
+      el.textContent = idx + 1;
+      el.onclick = (e) => {
+        e.stopPropagation();
+        editingPinId = pin.id;
+        pendingPinCoords = null;
+        document.getElementById('pinNoteInput').value = pin.text;
+        document.getElementById('pinModalDelete').style.display = 'inline-flex';
+        document.getElementById('pinModal').classList.add('open');
+      };
+      layer.appendChild(el);
+    });
+  }
+
+  /* ==================== MEMORIZATION CURTAIN ==================== */
+  function updateCurtainUI() {
+    const layer = document.getElementById('curtainLayer');
+    layer.classList.toggle('active', curtainActive);
+    layer.classList.toggle('semi', curtainSemi);
+    layer.style.height = curtainHeightPct + '%';
+    document.getElementById('toggleCurtainBtn').classList.toggle('active', curtainActive);
+    document.getElementById('curtainOpenLineBtn').style.display = curtainActive ? 'inline-flex' : 'none';
+    document.getElementById('curtainCloseLineBtn').style.display = curtainActive ? 'inline-flex' : 'none';
+    document.getElementById('curtainOpacityBtn').style.display = curtainActive ? 'inline-flex' : 'none';
+    document.getElementById('curtainOpacityBtn').classList.toggle('active', curtainSemi);
+  }
+
+  let draggingCurtain = false;
+  document.getElementById('curtainHandle').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    draggingCurtain = true;
+    document.getElementById('curtainHandle').setPointerCapture(e.pointerId);
+  });
+  document.getElementById('curtainHandle').addEventListener('pointermove', (e) => {
+    if (!draggingCurtain) return;
+    const rect = document.getElementById('pageFrame').getBoundingClientRect();
+    const relFromBottom = ((rect.bottom - e.clientY) / rect.height) * 100;
+    curtainHeightPct = Math.max(4, Math.min(96, relFromBottom));
+    document.getElementById('curtainLayer').style.height = curtainHeightPct + '%';
+  });
+  document.getElementById('curtainHandle').addEventListener('pointerup', () => { draggingCurtain = false; });
+
+  /* ==================== SWIPE PAGE TURN (Hand Mode Only) ==================== */
+  let swipeStartX = 0, swipeStartY = 0;
+  const readerStage = document.getElementById('readerStage');
+  readerStage.addEventListener('touchstart', (e) => {
+    if (activeTool !== 'hand' || draggingCurtain || e.touches.length !== 1) return;
+    swipeStartX = e.touches[0].clientX;
+    swipeStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  readerStage.addEventListener('touchend', (e) => {
+    if (activeTool !== 'hand' || draggingCurtain || e.changedTouches.length !== 1) return;
+    if (readerZoom > 1.05) return; // Don't hijack panning while zoomed in
+    const dx = e.changedTouches[0].clientX - swipeStartX;
+    const dy = e.changedTouches[0].clientY - swipeStartY;
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      // Swipe left -> next page, swipe right -> prev page
+      const target = getAdjacentPage(currentReaderPage, dx < 0 ? 1 : -1);
+      if (target) {
+        currentReaderPage = target;
+        state.lastPage = target;
+        saveState();
+        updateReaderControls();
+        renderReaderPage();
+      }
+    }
+  }, { passive: true });
+
+  /* ResizeObserver for crisp PDF + Canvas alignment on Fullscreen / Orientation change */
+  let resizeTimer = null;
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (!document.getElementById('readerOverlay').classList.contains('open') || !pdfDoc) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderReaderPage(), 120);
+    }).observe(readerStage);
+  }
+
+  /* ==================== GLOBAL CALLBACKS ==================== */
+  window._openReader = (p) => openReader(p);
+  window._rep = (p, d) => changePageRepeat(p, d);
+  window._upgrade = (p) => {
+    const cur = state.pages[p].level;
+    if (cur < 5) setPageLevel(p, cur + 1);
+  };
+  window._toggleDaily = (idx) => {
+    const it = state.dailyPlan.items[idx];
+    if (!it) return;
+    it.done = !it.done;
+    const pd = state.pages[it.page];
+    if (it.done) {
+      pd.repeats++;
+      pd.lastDate = todayStr();
+      if (pd.level === 0) pd.level = 2; // Yeni ezber yapıldıysa Ham/Zayıf'a al
+    } else {
+      pd.repeats = Math.max(0, pd.repeats - 1);
+    }
+    saveState();
+    refreshAllViews();
+  };
+  window._delRound = (idx) => {
+    state.rounds.splice(idx, 1);
+    saveState();
+    renderRounds();
+  };
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  /* ==================== EVENT WIRING ==================== */
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      refreshAllViews();
+    };
+  });
+
+  // Click Mode
+  document.querySelectorAll('#clickModeGroup .seg-btn').forEach(b => {
+    b.onclick = () => {
+      clickMode = b.dataset.mode;
+      document.querySelectorAll('#clickModeGroup .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+      renderKPIs();
+      if (clickMode === 'brush') showToast('Fırça Modu: Yukarıdan seviye rengini seçip kutulara dokun/sürükle.');
+    };
+  });
+
+  document.getElementById('filterLevel').onchange = renderMatrix;
+  document.getElementById('jumpOpenBtn').onclick = () => {
+    const val = Number(document.getElementById('jumpPageInput').value);
+    if (val >= 1 && val <= TOTAL_PAGES) openReader(val);
+    else showToast('1 ile 600 arasında bir sayfa numarası gir.');
+  };
+  document.getElementById('jumpPageInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('jumpOpenBtn').click();
+  });
+
+  // Theme
+  document.getElementById('themeBtn').onclick = () => {
+    applyTheme(state.theme === 'emerald' ? 'parchment' : 'emerald');
+    saveState();
+  };
+
+  // PDF Upload & Clear
+  document.getElementById('pdfFileInput').onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    await savePdfPersistent(file);
+  };
+  document.getElementById('clearPdfBtn').onclick = clearSavedPdf;
+  document.getElementById('quickOpenLastBtn').onclick = () => openReader(state.lastPage || 20);
+
+  // Calibration
+  document.getElementById('calibBtn').onclick = () => {
+    renderCalibPreview();
+    document.getElementById('calibModal').classList.add('open');
+  };
+  document.getElementById('closeCalibBtn').onclick = () => document.getElementById('calibModal').classList.remove('open');
+  document.getElementById('calibDoneBtn').onclick = () => document.getElementById('calibModal').classList.remove('open');
+  document.getElementById('calibMinus').onclick = () => { state.pdfOffset--; saveState(); renderCalibPreview(); };
+  document.getElementById('calibPlus').onclick = () => { state.pdfOffset++; saveState(); renderCalibPreview(); };
+  document.getElementById('calibResetBtn').onclick = () => { state.pdfOffset = 2; saveState(); renderCalibPreview(); };
+
+  // Detail Modal
+  document.getElementById('closeDetailBtn').onclick = () => document.getElementById('detailModal').classList.remove('open');
+  document.getElementById('detailOpenMushafBtn').onclick = () => {
+    document.getElementById('detailModal').classList.remove('open');
+    openReader(activeDetailPage);
+  };
+  document.getElementById('detailRepMinus').onclick = () => changePageRepeat(activeDetailPage, -1);
+  document.getElementById('detailRepPlus').onclick = () => changePageRepeat(activeDetailPage, 1);
+  document.getElementById('saveDetailNoteBtn').onclick = () => {
+    state.pages[activeDetailPage].note = document.getElementById('detailNoteInput').value.trim();
+    saveState(true);
+    refreshAllViews();
+    document.getElementById('detailModal').classList.remove('open');
+    showToast(`Sayfa ${activeDetailPage} notu kaydedildi.`);
+  };
+
+  // Repair & Daily & Rounds controls
+  document.getElementById('repairSort').onchange = renderRepairList;
+  document.getElementById('repairLimit').onchange = renderRepairList;
+  document.getElementById('regenDailyBtn').onclick = generateDailyPlan;
+  document.getElementById('addRoundBtn').onclick = () => {
+    const title = document.getElementById('roundTitle').value.trim();
+    if (!title) { showToast('Tur adı yazmalısın.'); return; }
+    state.rounds.unshift({
+      title,
+      start: document.getElementById('roundStart').value,
+      end: document.getElementById('roundEnd').value,
+      note: document.getElementById('roundNote').value.trim()
+    });
+    document.getElementById('roundTitle').value = '';
+    document.getElementById('roundNote').value = '';
+    saveState(true);
+    renderRounds();
+    showToast('Yıllık tekrar turu kaydedildi.');
+  };
+
+  // Reader Controls
+  document.getElementById('readerCloseBtn').onclick = closeReader;
+  document.getElementById('cleanCloseBtn').onclick = closeReader;
+  document.getElementById('readerCleanBtn').onclick = () => {
+    document.getElementById('readerOverlay').classList.toggle('clean-mode');
+    setTimeout(() => renderReaderPage(), 220);
+  };
+  document.getElementById('cleanExitBtn').onclick = () => {
+    document.getElementById('readerOverlay').classList.remove('clean-mode');
+    setTimeout(() => renderReaderPage(), 220);
+  };
+  document.getElementById('readerFsBtn').onclick = () => {
+    const ov = document.getElementById('readerOverlay');
+    if (!document.fullscreenElement) {
+      if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+      ov.classList.add('clean-mode');
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+    setTimeout(() => renderReaderPage(), 240);
+  };
+  document.getElementById('readerNavModeBtn').onclick = () => {
+    state.navMode = state.navMode === 'donus' ? 'mushaf' : 'donus';
+    saveState();
+    updateReaderControls();
+    showToast(state.navMode === 'donus' ? 'Geçiş: Dönüş Sırası (Cüz Cüz)' : 'Geçiş: Mushaf Sırası (Sayfa Sayfa)');
+  };
+  document.getElementById('readerPrevBtn').onclick = () => {
+    const t = getAdjacentPage(currentReaderPage, -1);
+    if (t) { currentReaderPage = t; state.lastPage = t; saveState(); updateReaderControls(); renderReaderPage(); }
+  };
+  document.getElementById('readerNextBtn').onclick = () => {
+    const t = getAdjacentPage(currentReaderPage, 1);
+    if (t) { currentReaderPage = t; state.lastPage = t; saveState(); updateReaderControls(); renderReaderPage(); }
+  };
+  document.getElementById('readerZoomIn').onclick = () => {
+    readerZoom = Math.min(2.6, +(readerZoom + 0.2).toFixed(2));
+    renderReaderPage();
+  };
+  document.getElementById('readerZoomOut').onclick = () => {
+    readerZoom = Math.max(0.7, +(readerZoom - 0.2).toFixed(2));
+    renderReaderPage();
+  };
+  document.getElementById('readerZoomFit').onclick = () => {
+    readerZoom = 1.0;
+    renderReaderPage();
+  };
+  document.getElementById('readerFilterBtn').onclick = () => {
+    const order = ['orig', 'warm', 'night'];
+    state.filterMode = order[(order.indexOf(state.filterMode) + 1) % order.length];
+    saveState();
+    updateReaderControls();
+  };
+
+  // Dock & Drawing Tools
+  document.getElementById('toggleDockBtn').onclick = () => {
+    const dock = document.getElementById('readerDock');
+    const isOpen = dock.classList.toggle('open');
+    document.getElementById('toggleDockBtn').textContent = isOpen ? '✕ Araçları Gizle' : '✏️ Araçlar';
+    setTimeout(() => renderReaderPage(), 150);
+  };
+  document.querySelectorAll('#readerDock .tool-btn[data-tool]').forEach(b => {
+    b.onclick = () => setTool(b.dataset.tool);
+  });
+  document.getElementById('sizeSmBtn').onclick = () => {
+    drawSize = 'sm';
+    document.getElementById('sizeSmBtn').classList.add('active');
+    document.getElementById('sizeLgBtn').classList.remove('active');
+  };
+  document.getElementById('sizeLgBtn').onclick = () => {
+    drawSize = 'lg';
+    document.getElementById('sizeLgBtn').classList.add('active');
+    document.getElementById('sizeSmBtn').classList.remove('active');
+  };
+  document.getElementById('togglePinsVisBtn').onclick = () => {
+    showPins = !showPins;
+    document.getElementById('togglePinsVisBtn').classList.toggle('active', !showPins);
+    renderPins();
+  };
+  document.getElementById('undoStrokeBtn').onclick = () => {
+    const pd = state.pages[currentReaderPage];
+    if (pd.strokes.length) {
+      pd.strokes.pop();
+      redrawAnnotations();
+      saveState(true);
+      showToast('Son çizim geri alındı.');
+    }
+  };
+  document.getElementById('clearDrawBtn').onclick = () => {
+    const pd = state.pages[currentReaderPage];
+    if (!pd.strokes.length) return;
+    const backup = [...pd.strokes];
+    pd.strokes = [];
+    redrawAnnotations();
+    saveState(true);
+    showToast('Bu sayfadaki çizimler temizlendi.', () => {
+      pd.strokes = backup;
+      redrawAnnotations();
+      saveState(true);
+    });
+  };
+  document.getElementById('readerRepMinus').onclick = () => changePageRepeat(currentReaderPage, -1);
+  document.getElementById('readerRepPlus').onclick = () => changePageRepeat(currentReaderPage, 1);
+
+  // Curtain buttons
+  document.getElementById('toggleCurtainBtn').onclick = () => {
+    curtainActive = !curtainActive;
+    updateCurtainUI();
+  };
+  document.getElementById('curtainOpenLineBtn').onclick = () => {
+    curtainHeightPct = Math.max(4, curtainHeightPct - 6.2);
+    updateCurtainUI();
+  };
+  document.getElementById('curtainCloseLineBtn').onclick = () => {
+    curtainHeightPct = Math.min(96, curtainHeightPct + 6.2);
+    updateCurtainUI();
+  };
+  document.getElementById('curtainOpacityBtn').onclick = () => {
+    curtainSemi = !curtainSemi;
+    updateCurtainUI();
+  };
+
+  // Pin Modal
+  document.getElementById('pinModalCancel').onclick = () => document.getElementById('pinModal').classList.remove('open');
+  document.getElementById('pinModalSave').onclick = () => {
+    const txt = document.getElementById('pinNoteInput').value.trim();
+    if (!txt) { showToast('Boş iğne kaydedilemez.'); return; }
+    const pd = state.pages[currentReaderPage];
+    if (editingPinId) {
+      const target = pd.pins.find(x => x.id === editingPinId);
+      if (target) target.text = txt;
+    } else if (pendingPinCoords) {
+      pd.pins.push({ id: 'pin_' + Date.now(), x: pendingPinCoords.x, y: pendingPinCoords.y, text: txt });
+    }
+    saveState(true);
+    renderPins();
+    document.getElementById('pinModal').classList.remove('open');
+    showToast('Not iğnesi kaydedildi.');
+  };
+  document.getElementById('pinModalDelete').onclick = () => {
+    const pd = state.pages[currentReaderPage];
+    pd.pins = pd.pins.filter(x => x.id !== editingPinId);
+    saveState(true);
+    renderPins();
+    document.getElementById('pinModal').classList.remove('open');
+    showToast('Not iğnesi silindi.');
+  };
+
+  // Quick Page Note Modal inside Reader
+  document.getElementById('readerQuickNoteBtn').onclick = () => {
+    document.getElementById('quickNoteTitle').textContent = `📝 Sayfa ${currentReaderPage} Notu`;
+    document.getElementById('quickNoteInput').value = state.pages[currentReaderPage].note || '';
+    document.getElementById('quickNoteModal').classList.add('open');
+  };
+  document.getElementById('quickNoteCancel').onclick = () => document.getElementById('quickNoteModal').classList.remove('open');
+  document.getElementById('quickNoteSave').onclick = () => {
+    state.pages[currentReaderPage].note = document.getElementById('quickNoteInput').value.trim();
+    saveState(true);
+    document.getElementById('quickNoteModal').classList.remove('open');
+    showToast('Sayfa notu kaydedildi.');
+  };
+
+  // Keyboard navigation in reader
+  window.addEventListener('keydown', (e) => {
+    if (!document.getElementById('readerOverlay').classList.contains('open')) return;
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'ArrowRight') document.getElementById('readerNextBtn').click();
+    else if (e.key === 'ArrowLeft') document.getElementById('readerPrevBtn').click();
+    else if (e.key === 'Escape') closeReader();
+  });
+
+  // Backup & Restore (JSON)
+  document.getElementById('backupBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `hafizlik_yedek_${todayStr()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast('Tam yedek (çizimler + iğneler + takip) indirildi.');
+  };
+  document.getElementById('restoreInput').onchange = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const parsed = JSON.parse(await f.text());
+      if (!parsed || !parsed.pages) throw new Error('Geçersiz yedek');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      await loadState();
+      refreshAllViews();
+      showToast('Yedek başarıyla geri yüklendi ✓');
+    } catch (_) {
+      showToast('Yedek dosyası okunamadı!');
+    }
+  };
+
+  /* ==================== INIT ==================== */
+  (async function init() {
+    await loadState();
+    refreshAllViews();
+    await tryRestoreSavedPdf();
+  })();
+})();
+</script>
+</body>
+</html>
